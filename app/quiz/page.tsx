@@ -1,6 +1,7 @@
 import { getServerClient, requireUser } from "../../lib/supabase/server";
+import { asLang, speechFor } from "../../lib/language";
 import { itemStats, toRevisit } from "../../lib/progress";
-import { describeKinds, groupLetters, shortDay, weekday } from "../../lib/letters";
+import { describeKinds, groupLetters, letterName, shortDay } from "../../lib/letters";
 import { SKILLS, type Skill } from "../../lib/quiz";
 import { AppFoot, AppNav } from "../../components/AppNav";
 import { PracticeTabs } from "../../components/PracticeTabs";
@@ -11,17 +12,19 @@ type Search = Promise<{ letter?: string; topic?: string; skill?: string; revisit
 export default async function QuizPage({ searchParams }: { searchParams: Search }) {
   const params = await searchParams;
   const { user, profile } = await requireUser("/quiz");
+  const lang = asLang(profile.language);
   const db = getServerClient();
 
   const [lessonsRes, itemsRes, topicsRes, resultsRes] = await Promise.all([
-    db.from("lessons").select("id, published_at, lesson_date, publisher_name, source").eq("student_id", user.id),
+    db.from("lessons").select("id, published_at, lesson_date, publisher_name, source, title").eq("student_id", user.id).eq("language", lang),
     db
       .from("items")
       .select("id, lesson_id, topic_id, kind, text, meaning, example, created_at")
       .eq("student_id", user.id)
+      .eq("language", lang)
       .is("deleted_at", null)
       .order("created_at"),
-    db.from("topics").select("id, name").eq("student_id", user.id).is("merged_into", null).order("name"),
+    db.from("topics").select("id, name").eq("student_id", user.id).eq("language", lang).is("merged_into", null).order("name"),
     // Only results in this student's own sessions, whatever RLS would also let a tutor read.
     db.from("session_results").select("item_id, outcome, at, sessions!inner(student_id)").eq("sessions.student_id", user.id),
   ]);
@@ -37,7 +40,7 @@ export default async function QuizPage({ searchParams }: { searchParams: Search 
 
   const letters = groupLetters(lessonsRes.data ?? [], items).map((l) => ({
     key: l.key,
-    label: `${l.kind === "tutor" ? `${weekday(l.date)}'s lesson` : l.kind === "hand" ? "Added by hand" : "Your own notes"} · ${shortDay(l.date)}`,
+    label: l.title ?? `${letterName(l)} · ${shortDay(l.date)}`,
     contents: describeKinds(l.items),
   }));
   const counts = new Map<string, typeof items>();
@@ -58,14 +61,14 @@ export default async function QuizPage({ searchParams }: { searchParams: Search 
     <main className="page">
       <AppNav tutor={profile.is_tutor} />
       <h1 className="sr-only">Quiz</h1>
-      <PracticeTabs current="quiz" />
+      <PracticeTabs current="quiz" lang={lang} />
       <Quiz
         letters={letters}
         topics={topics}
         items={items.map((i) => ({ id: i.id, kind: i.kind, text: i.text, meaning: i.meaning, example: i.example, lesson_id: i.lesson_id, topic_id: i.topic_id }))}
         revisitIds={revisitIds.filter((id) => live.has(id))}
-        accent={profile.accent}
-        voice={profile.voice}
+        {...speechFor(lang, profile)}
+        lang={lang}
         initial={initial}
       />
       <AppFoot />

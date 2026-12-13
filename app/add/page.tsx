@@ -1,4 +1,5 @@
 import { getServerClient, requireUser } from "../../lib/supabase/server";
+import { asLang, LANGUAGES } from "../../lib/language";
 import { addItemForm } from "../actions";
 import { DraftReview } from "../../components/DraftReview";
 import { Flash } from "../../components/Flash";
@@ -10,10 +11,12 @@ type Search = Promise<{ notice?: string; error?: string }>;
 export default async function AddPage({ searchParams }: { searchParams: Search }) {
   const { notice, error } = await searchParams;
   const { user, profile } = await requireUser("/add");
+  const lang = asLang(profile.language);
   const { data: topics } = await getServerClient()
     .from("topics")
     .select("id, name")
     .eq("student_id", user.id)
+    .eq("language", lang)
     .is("merged_into", null)
     .order("name");
 
@@ -24,19 +27,19 @@ export default async function AddPage({ searchParams }: { searchParams: Search }
       <p className="lede">Paste a lesson or your notes, or attach a photo. You check what it found before it's saved.</p>
       <Flash notice={notice} error={error} />
 
-      <DraftReview studentId={user.id} topics={topics ?? []} role="student" doneHref="/" />
+      <DraftReview studentId={user.id} topics={topics ?? []} role="student" doneHref="/" lang={lang} />
 
       <details className="disclosure">
         <summary>Add one word by hand</summary>
         <form action={addItemForm} className="disclosure-body">
-          <Field label="Spanish">
-            <input name="text" required lang="es" />
+          <Field label={LANGUAGES[lang].name}>
+            <input name="text" required lang={lang} />
           </Field>
           <Field label="Meaning">
             <input name="meaning" required />
           </Field>
           <Field label="Example" note="optional">
-            <input name="example" lang="es" />
+            <input name="example" lang={lang} />
           </Field>
           <div className="row">
             <Field label="Kind" className="grow">

@@ -1,8 +1,11 @@
 import Link from "next/link";
+import type { Lang } from "../lib/language";
 
-/** The choice at the top of Practice: Cards or Quiz. */
-export function PracticeTabs({ current }: { current: "cards" | "quiz" }) {
-  const tab = (key: "cards" | "quiz", href: string, label: string) => (
+type Tab = "cards" | "quiz" | "lessons";
+
+/** The choice at the top of Practice: Cards, Quiz, and Listening where there are lessons to listen to. */
+export function PracticeTabs({ current, lang }: { current: Tab; lang: Lang }) {
+  const tab = (key: Tab, href: string, label: string) => (
     <li>
       {current === key ? (
         <span aria-current="page">{label}</span>
@@ -16,6 +19,7 @@ export function PracticeTabs({ current }: { current: "cards" | "quiz" }) {
       <ul>
         {tab("cards", "/flashcards", "Cards")}
         {tab("quiz", "/quiz", "Quiz")}
+        {lang === "pt" && tab("lessons", "/lessons", "Listening")}
       </ul>
     </nav>
   );

@@ -5,6 +5,7 @@
 // `admin` is the service-role client, used only where the schema routes a
 // write through the server: activating an invite and deleting an account.
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import type { Lang } from "./language";
 import { sendEmail } from "./email";
 
 export type LinkContext = { db: SupabaseClient; admin: SupabaseClient; appUrl: string };
@@ -101,15 +102,16 @@ export async function previewInviteWith(
 
 /**
  * The signed-in student accepts an invite. The invite must be open and must
- * have been sent to the email this user signed in with.
+ * have been sent to the email this user signed in with. `language` is what this
+ * tutor teaches: everything they send arrives in it.
  */
-export async function acceptInviteWith(ctx: LinkContext, token: string): Promise<{ tutorId: string }> {
+export async function acceptInviteWith(ctx: LinkContext, token: string, language: Lang = "es"): Promise<{ tutorId: string }> {
   const { admin } = ctx;
   const { user, link } = await openInvite(ctx, token);
 
   const { data: updated, error: updateError } = await admin
     .from("tutor_links")
-    .update({ status: "active", student_id: user.id })
+    .update({ status: "active", student_id: user.id, language })
     .eq("id", link.id)
     .eq("status", "invited")
     .select("id");

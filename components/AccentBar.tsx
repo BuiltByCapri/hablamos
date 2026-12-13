@@ -1,11 +1,10 @@
 "use client";
 
 import type { RefObject } from "react";
-
-const LETTERS = ["á", "é", "í", "ó", "ú", "ñ", "ü"];
+import { LANGUAGES, type Lang } from "../lib/language";
 
 /**
- * The accented letters under a typing input, for a phone without a Spanish
+ * The accented letters under a typing input, for a phone without that
  * keyboard. Each inserts at the cursor and keeps the keyboard up.
  */
 export function AccentBar({
@@ -13,11 +12,13 @@ export function AccentBar({
   value,
   onChange,
   disabled,
+  lang = "es",
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
+  lang?: Lang;
 }) {
   function insert(letter: string) {
     const el = inputRef.current;
@@ -31,12 +32,12 @@ export function AccentBar({
     });
   }
   return (
-    <div className="accents" role="group" aria-label="Accented letters">
-      {LETTERS.map((l) => (
+    <div className={`accents accents-${lang}`} role="group" aria-label="Accented letters">
+      {LANGUAGES[lang].letters.map((l) => (
         <button
           key={l}
           type="button"
-          lang="es"
+          lang={lang}
           disabled={disabled}
           // Keep focus (and the phone keyboard) on the input.
           onPointerDown={(e) => e.preventDefault()}

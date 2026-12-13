@@ -54,7 +54,8 @@ a {
   outline-offset: 2px;
 }
 
-[lang="es"] {
+[lang="es"],
+[lang="pt"] {
   font-variant-ligatures: common-ligatures;
 }
 
@@ -1675,7 +1676,9 @@ details > summary::-webkit-details-marker {
   padding: 0;
 }
 
-.quiz-setup input[type="radio"] {
+.check input[type="radio"] {
+  flex: none;
+  min-height: 0;
   width: 20px;
   height: 20px;
   margin: 0;
@@ -1826,4 +1829,282 @@ details > summary::-webkit-details-marker {
   font: 700 25px/32px var(--hand);
   color: var(--red);
   text-decoration: none;
+}
+
+/* ---------------------------------------------------------------- portuguese, listening, the call */
+
+.accents-pt {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.ref-chips .en,
+.ref-lines .en,
+.dialog .en,
+.kept .en {
+  font: italic 400 15px/1.4 var(--serif);
+  color: var(--muted);
+}
+
+.ref-lines {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ref-lines li {
+  padding: 2px 0 6px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ref-lines .say {
+  align-items: center;
+}
+
+.ref-lines .en {
+  display: block;
+}
+
+.ref form > .inked {
+  margin-top: 14px;
+}
+
+.list .note a,
+.credit a {
+  display: inline;
+  color: var(--blue);
+}
+
+.list .hut {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.hut .label {
+  font: 500 16px/1.4 var(--serif);
+}
+
+.hut-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 14px;
+}
+
+.list .hut-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 400 14px/1.2 var(--serif);
+  text-decoration: underline;
+}
+
+.credit {
+  margin: 28px var(--gutter) 0;
+  font: 400 13px/1.5 var(--serif);
+  color: var(--muted);
+}
+
+.player {
+  display: block;
+  width: 100%;
+  margin: 12px 0 18px;
+}
+
+.dialog-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+
+.dialog {
+  margin: 6px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.dialog > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.dialog .who,
+.dialog .en {
+  display: block;
+}
+
+.dialog .hand-input {
+  font: 600 25px/40px var(--hand);
+  color: var(--blue);
+}
+
+.dialog form .inked {
+  margin-top: 8px;
+}
+
+.dialog .said {
+  margin: 8px 0 0;
+  font: 400 16px/1.5 var(--serif);
+}
+
+.dialog .said .redpen {
+  font-size: 23px;
+}
+
+.dialog .said .tick {
+  font: 700 24px/1.2 var(--hand);
+  color: var(--green);
+}
+
+.speak-small {
+  margin-top: 8px;
+  padding: 0 16px;
+  min-height: 44px;
+  font: 500 15px/1.3 var(--serif);
+  text-align: left;
+}
+
+.speak-small.on {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.call-log {
+  padding: 18px var(--gutter) 10px;
+}
+
+.call-log p {
+  margin: 0;
+}
+
+.call-log .theirs > p:last-child {
+  margin: 10px 0 0;
+  font: 500 20px/1.45 var(--serif);
+}
+
+.call-log .mine {
+  margin: 14px 0 0 12%;
+  text-align: right;
+  font: 600 25px/1.3 var(--hand);
+  color: var(--blue);
+}
+
+.call-log .live,
+.call-log .waiting {
+  opacity: 0.7;
+}
+
+.call-log .waiting {
+  margin-top: 10px;
+  font: 400 14px/1.4 var(--mono);
+}
+
+/* Her line corrected in red pen, right under it. */
+.call-log .fixed {
+  margin-left: 12%;
+  text-align: right;
+}
+
+.call-log .fixed .redpen {
+  display: block;
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.call-log .why,
+.kept .why {
+  display: block;
+  font: italic 400 15px/1.4 var(--serif);
+  color: var(--red);
+}
+
+.call-log .en {
+  margin-top: 8px;
+  font: italic 400 16px/1.45 var(--serif);
+  color: var(--muted);
+}
+
+.call-log .helping {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.call-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-top: 8px;
+}
+
+.call-tools [aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.call-type {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 10px 14px 0;
+}
+
+.call-type input {
+  flex: 1;
+}
+
+.dock > .accents {
+  margin-inline: 14px;
+}
+
+.kept {
+  margin: 8px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.kept li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.kept .check {
+  align-items: flex-start;
+}
+
+.kept .redpen,
+.kept .en {
+  display: block;
+}
+
+.kept .redpen {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.filter-fold {
+  display: block;
+}
+
+.filter-fold summary {
+  min-height: 40px;
+  line-height: 40px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.filter-fold summary .filter-label {
+  display: inline-block;
+}
+
+/* Five places in the bar, on one line with the wordmark on a phone. */
+@media (max-width: 430px) {
+  .nav a {
+    min-width: 0;
+    padding: 0 4px;
+  }
+}
+
+.quiz > .accents {
+  margin-inline: 14px;
 }

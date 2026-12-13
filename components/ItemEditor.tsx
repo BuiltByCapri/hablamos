@@ -1,4 +1,5 @@
 import { removeItemForm, updateItemForm } from "../app/actions";
+import { LANGUAGES, type Lang } from "../lib/language";
 import { Field } from "./Field";
 
 type Topic = { id: string; name: string };
@@ -13,20 +14,30 @@ export type EditableItem = {
 };
 
 /** Edit form and remove button for one item. A native <details>, so it needs no script. */
-export function ItemEditor({ item, topics, returnTo }: { item: EditableItem; topics: Topic[]; returnTo: string }) {
+export function ItemEditor({
+  item,
+  topics,
+  returnTo,
+  lang = "es",
+}: {
+  item: EditableItem;
+  topics: Topic[];
+  returnTo: string;
+  lang?: Lang;
+}) {
   return (
     <details className="mini">
       <summary>Edit</summary>
       <div className="mini-body">
         <form action={updateItemForm.bind(null, item.id, returnTo)} className="stack">
-          <Field label="Spanish">
-            <input name="text" defaultValue={item.text} required lang="es" />
+          <Field label={LANGUAGES[lang].name}>
+            <input name="text" defaultValue={item.text} required lang={lang} />
           </Field>
           <Field label="Meaning">
             <input name="meaning" defaultValue={item.meaning} required />
           </Field>
           <Field label="Example">
-            <input name="example" defaultValue={item.example ?? ""} lang="es" />
+            <input name="example" defaultValue={item.example ?? ""} lang={lang} />
           </Field>
           {item.kind === "grammar" && (
             <Field label="Explanation">

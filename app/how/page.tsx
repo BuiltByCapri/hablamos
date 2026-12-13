@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { asLang, LANGUAGES } from "../../lib/language";
 import { requireUser } from "../../lib/supabase/server";
 import { AppFoot, AppNav } from "../../components/AppNav";
 
@@ -6,6 +7,9 @@ import { AppFoot, AppNav } from "../../components/AppNav";
 // from the foot of every page and from Letters while there is little in it.
 export default async function HowPage() {
   const { profile } = await requireUser("/how");
+  const lang = asLang(profile.language);
+  const language = LANGUAGES[lang].name;
+  const hello = LANGUAGES[lang].hello;
   const name = profile.display_name?.trim() || null;
 
   return (
@@ -13,8 +17,12 @@ export default async function HowPage() {
       <AppNav tutor={profile.is_tutor} />
       <article className="sheet letter how">
         <p className="from">From Hablamos · How it works</p>
-        <p className="dear">{name ? `Hola ${name},` : "Hola,"}</p>
-        <p>Here's how this works. Everything you study comes from your own lessons.</p>
+        <p className="dear">{name ? `${hello} ${name},` : `${hello},`}</p>
+        <p>
+          {lang === "pt"
+            ? "Here's how this works. Your Portuguese starts with sets for a trip to Brazil, and grows with whatever you add."
+            : "Here's how this works. Everything you study comes from your own lessons."}
+        </p>
 
         <h2>Letters</h2>
         <p>
@@ -40,15 +48,39 @@ export default async function HowPage() {
           included, and anything you miss comes back under To revisit.
         </p>
 
+        {lang === "pt" && (
+          <>
+            <h2>Listening</h2>
+            <p>
+              <Link href="/lessons">Listening</Link>, also at the top of Practice, has ten short lessons with real Brazilian voices.
+              Press play, then go through the conversation one line at a time: tap a line to hear it, press Say it and repeat. It
+              underlines the words it didn&apos;t catch.
+            </p>
+          </>
+        )}
+
+        <h2>Call</h2>
+        <p>
+          <Link href="/practice">Call</Link> is a spoken conversation with an AI tutor that knows your words. Pick a scene, then
+          press Speak and talk. Press it again when you&apos;re done. Tap English if you don&apos;t follow, or Help me if you
+          don&apos;t know what to say. Mistakes are corrected in red, and when you hang up you choose which ones become cards.
+        </p>
+
         <h2>Grammar &amp; reference</h2>
         <p>
           <Link href="/reference">Grammar &amp; reference</Link> has the verb conjugator, subject pronouns, the regular endings, ser
-          and estar, countries and nationalities, numbers and the alphabet. Tap any Spanish word to hear it.
+          and estar, countries and nationalities, numbers and the alphabet. Tap any {language} word to hear it.
         </p>
 
         <h2>Notes</h2>
         <p>
           <Link href="/notes">Notes</Link> are yours alone. Your tutor never sees them.
+        </p>
+
+        <h2>Two languages</h2>
+        <p>
+          Switch between Spanish and Brazilian Portuguese in <Link href="/settings">Settings</Link>. Each keeps its own letters,
+          cards and quizzes, and the other is there when you come back.
         </p>
 
         <h2>What your tutor sees</h2>

@@ -1,9 +1,12 @@
 // The home page reads the student's material as letters: one per lesson,
 // newest first, and one more for what was added by hand. Pure, so the page
 // only fetches and renders.
+import type { Lang } from "./language";
 
 export type LetterLesson = {
   id: string;
+  /** The heading of a letter that came with the app. */
+  title?: string | null;
   published_at: string;
   lesson_date: string;
   publisher_name: string | null;
@@ -18,6 +21,7 @@ export type Letter<I> = {
   kind: "tutor" | "own" | "hand";
   /** Who it is from, as written on the letter. Null for the student's own. */
   from: string | null;
+  title: string | null;
   /** The lesson's date (YYYY-MM-DD), or the newest hand-added item's day. */
   date: string;
   /** When it arrived, for ordering. */
@@ -43,6 +47,7 @@ export function groupLetters<I extends LetterItem>(lessons: LetterLesson[], item
       key: l.id,
       kind: l.source === "tutor" ? "tutor" : "own",
       from: l.source === "tutor" ? l.publisher_name || "Your tutor" : null,
+      title: l.title ?? null,
       date: l.lesson_date,
       at: l.published_at,
       items: mine,
@@ -50,10 +55,14 @@ export function groupLetters<I extends LetterItem>(lessons: LetterLesson[], item
   }
   if (hand.length) {
     const at = hand.reduce((a, i) => (Date.parse(i.created_at) > Date.parse(a) ? i.created_at : a), hand[0].created_at);
-    out.push({ key: HAND, kind: "hand", from: null, date: at.slice(0, 10), at, items: hand });
+    out.push({ key: HAND, kind: "hand", from: null, title: null, date: at.slice(0, 10), at, items: hand });
   }
   return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
+
+/** How a letter is named in a list. */
+export const letterName = (l: Letter<unknown>): string =>
+  l.kind === "tutor" ? `${weekday(l.date)}'s lesson` : l.kind === "hand" ? "Added by hand" : (l.title ?? "Your own notes");
 
 const fromDay = (day: string) => new Date(`${day.slice(0, 10)}T12:00:00Z`);
 
@@ -94,13 +103,18 @@ export function describeKinds(items: { kind: string }[]): string {
   return parts.length ? parts.join(" · ") : "Empty";
 }
 
+const ARTICLES: Record<Lang, RegExp> = {
+  es: /^(el|la|los|las|un|una|unos|unas|lo)\s+/i,
+  pt: /^(o|a|os|as|um|uma|uns|umas)\s+/i,
+};
+
 /**
  * The example with the word blanked, for a cloze card. The article stays
  * ("el andén" blanks "andén" in "en el andén dos"), so it tries the word
  * without one first. Null when the word does not appear as written.
  */
-export function blankOut(example: string, text: string): string | null {
-  const bare = text.trim().replace(/^(el|la|los|las|un|una|unos|unas|lo)\s+/i, "");
+export function blankOut(example: string, text: string, lang: Lang = "es"): string | null {
+  const bare = text.trim().replace(ARTICLES[lang], "");
   const tries = [bare, text.trim()];
   for (const t of tries) {
     if (!t) continue;

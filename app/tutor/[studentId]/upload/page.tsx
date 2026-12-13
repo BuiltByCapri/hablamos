@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServerClient, requireUser } from "../../../../lib/supabase/server";
+import { asLang } from "../../../../lib/language";
 import { DraftReview } from "../../../../components/DraftReview";
 import { AppFoot, AppNav } from "../../../../components/AppNav";
 
 export default async function TutorUploadPage({ params }: { params: Promise<{ studentId: string }> }) {
   const { studentId } = await params;
-  const { profile } = await requireUser(`/tutor/${studentId}/upload`);
+  const { user, profile } = await requireUser(`/tutor/${studentId}/upload`);
   if (!profile.is_tutor) notFound();
 
   const db = getServerClient();
@@ -15,10 +16,21 @@ export default async function TutorUploadPage({ params }: { params: Promise<{ st
   const student = data?.[0];
   if (!student) notFound();
 
+  // A tutor's lesson is in the language they teach, whatever the student has switched to.
+  const { data: link } = await db
+    .from("tutor_links")
+    .select("language")
+    .eq("tutor_id", user.id)
+    .eq("student_id", studentId)
+    .eq("status", "active")
+    .maybeSingle();
+  const lang = asLang(link?.language);
+
   const { data: topics } = await db
     .from("topics")
     .select("id, name")
     .eq("student_id", studentId)
+    .eq("language", lang)
     .is("merged_into", null)
     .order("name");
 
@@ -31,7 +43,7 @@ export default async function TutorUploadPage({ params }: { params: Promise<{ st
       </Link>
       <h1 className="title">A lesson for {name}</h1>
       <p className="lede">Paste the lesson or your notes, or attach a photo. You check what it found before {name} sees it.</p>
-      <DraftReview studentId={studentId} studentName={name} topics={topics ?? []} role="tutor" doneHref="/tutor" />
+      <DraftReview studentId={studentId} studentName={name} topics={topics ?? []} role="tutor" doneHref="/tutor" lang={lang} />
       <AppFoot />
     </main>
   );

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getServerClient, requireUser } from "../lib/supabase/server";
 import { newItems } from "../lib/material";
-import { describeKinds, groupLetters, shortDay, weekday, type Letter as LetterData } from "../lib/letters";
+import { asLang, LANGUAGES } from "../lib/language";
+import { describeKinds, groupLetters, letterName, shortDay, type Letter as LetterData } from "../lib/letters";
 import { Flash } from "../components/Flash";
 import { AppFoot, AppNav } from "../components/AppNav";
 import { Letter } from "../components/Letter";
@@ -11,17 +12,20 @@ type Search = Promise<{ notice?: string; error?: string; letter?: string }>;
 export default async function Page({ searchParams }: { searchParams: Search }) {
   const { notice, error, letter: chosen } = await searchParams;
   const { user, profile } = await requireUser();
+  const lang = asLang(profile.language);
+  const hello = LANGUAGES[lang].hello;
   const db = getServerClient();
 
   const [lessonsRes, itemsRes, topicsRes] = await Promise.all([
-    db.from("lessons").select("id, published_at, lesson_date, publisher_name, source").eq("student_id", user.id),
+    db.from("lessons").select("id, published_at, lesson_date, publisher_name, source, title").eq("student_id", user.id).eq("language", lang),
     db
       .from("items")
       .select("id, lesson_id, topic_id, deleted_at, kind, text, meaning, example, created_at")
       .eq("student_id", user.id)
+      .eq("language", lang)
       .is("deleted_at", null)
       .order("created_at"),
-    db.from("topics").select("id, name").eq("student_id", user.id).is("merged_into", null).order("name"),
+    db.from("topics").select("id, name").eq("student_id", user.id).eq("language", lang).is("merged_into", null).order("name"),
   ]);
 
   // A failed read must not show as an empty or all-new home, so it throws.
@@ -31,20 +35,22 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   const topics = topicsRes.data ?? [];
 
   // Studied means any session result at all, including "came up".
-  const candidates = newItems(items, lessons, new Set());
-  const studied = new Set<string>();
-  for (let n = 0; n < candidates.length; n += 100) {
-    const { data: results, error: resultsError } = await db
-      .from("session_results")
-      .select("item_id")
-      .in(
-        "item_id",
-        candidates.slice(n, n + 100).map((i) => i.id),
-      );
-    if (resultsError) throw new Error(`session results read failed: ${resultsError.message}`);
-    for (const r of results ?? []) studied.add(r.item_id);
+  async function unstudied<I extends { id: string }>(list: I[]): Promise<I[]> {
+    const studied = new Set<string>();
+    for (let n = 0; n < list.length; n += 100) {
+      const { data: results, error: resultsError } = await db
+        .from("session_results")
+        .select("item_id")
+        .in(
+          "item_id",
+          list.slice(n, n + 100).map((i) => i.id),
+        );
+      if (resultsError) throw new Error(`session results read failed: ${resultsError.message}`);
+      for (const r of results ?? []) studied.add(r.item_id);
+    }
+    return list.filter((i) => !studied.has(i.id));
   }
-  const fresh = candidates.filter((i) => !studied.has(i.id));
+  const fresh = await unstudied(newItems(items, lessons, new Set()));
   const counts = new Map<string, number>();
   for (const i of items) counts.set(i.topic_id, (counts.get(i.topic_id) ?? 0) + 1);
 
@@ -63,10 +69,19 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
     if (latest) open = { letter: latest, words: fresh, fresh: true };
   } else if (letters[0]) {
     open = { letter: letters[0], words: letters[0].items, fresh: false };
+    // Sets that came with the app are meant to be worked through, so after one the next is open.
+    for (const l of letters) {
+      if (!l.title) continue;
+      const left = await unstudied(l.items.filter((i) => i.kind !== "grammar"));
+      if (left.length > 0) {
+        open = { letter: l, words: left, fresh: true };
+        break;
+      }
+    }
   }
+  // A set is one topic, so practicing it means that topic's cards.
+  const practice = open?.letter.title ? `/flashcards?topic=${open.words[0].topic_id}` : open?.fresh ? "/flashcards?filter=new" : "/flashcards";
   const earlier = letters.filter((l) => l !== open?.letter);
-  const label = (l: LetterData<unknown>) =>
-    l.kind === "tutor" ? `${weekday(l.date)}'s lesson` : l.kind === "hand" ? "Added by hand" : "Your own notes";
 
   return (
     <main className="page">
@@ -76,17 +91,17 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
 
       {open ? (
         <>
-          <Letter letter={open.letter} words={open.words} name={name} />
+          <Letter letter={open.letter} words={open.words} name={name} lang={lang} />
           {topics.length > 0 && (
-            <Link href={open.fresh ? "/flashcards?filter=new" : "/flashcards"} className="btn primary wide">
-              {open.fresh ? "Practice these" : "Practice"}
+            <Link href={practice} className="btn primary wide">
+              {open.fresh || open.letter.title ? "Practice these" : "Practice"}
             </Link>
           )}
         </>
       ) : (
         <article className="sheet letter">
           <p className="from">Nothing here yet</p>
-          <p className="dear">{name ? `Hola ${name},` : "Hola,"}</p>
+          <p className="dear">{name ? `${hello} ${name},` : `${hello},`}</p>
           <p>
             When your tutor sends a lesson, it arrives here as a letter. You can also add your own notes or a photo of the
             board, and the words land here the same way.
@@ -113,7 +128,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
             {earlier.map((l) => (
               <li key={l.key}>
                 <Link href={`/?letter=${l.key}`}>
-                  <span className="label">{label(l)}</span>
+                  <span className="label">{letterName(l)}</span>
                   <span>
                     {shortDay(l.date)} · {describeKinds(l.items)}
                   </span>

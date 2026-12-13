@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getServerClient } from "../../../lib/supabase/server";
-import { getAdminClient } from "../../../lib/supabase/admin";
 import { ClaudeCapError, ClaudeUpstreamError } from "../../../lib/claude";
 import {
   ExtractAccessError,
@@ -60,7 +59,7 @@ export async function POST(request: NextRequest) {
       input.file = { mediaType, bytes: new Uint8Array(await file.arrayBuffer()) };
     }
 
-    const result = await extractUploadWith({ db, admin: getAdminClient(), userId: auth.user.id }, input);
+    const result = await extractUploadWith({ db, userId: auth.user.id }, input);
     if (result.status === "published") return fail(409, "already_published", { lessonId: result.lessonId });
     return NextResponse.json({ uploadId: result.uploadId, items: result.items });
   } catch (err) {

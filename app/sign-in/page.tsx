@@ -10,7 +10,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
     <main className="page">
       <header className="intro">
         <h1 className="brand">Hablamos</h1>
-        <p>Your Spanish lessons, to study between them.</p>
+        <p>Your language lessons, to study between them.</p>
       </header>
       <Flash notice={notice} error={error} />
       <form action={sendSignInLink}>

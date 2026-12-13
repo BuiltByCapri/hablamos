@@ -2,13 +2,11 @@
 // checks what comes back; `extractUploadWith` adds who may upload, the
 // fingerprint cache and the uploads/draft_items rows.
 //
-// `db` is the caller's own client, so RLS decides who may write uploads and
-// draft items. `admin` is used only to read the student's language, which a
-// tutor cannot read directly, and only after the caller is confirmed to be the
-// student or an actively linked tutor.
+// `db` is the caller's own client, so RLS decides who may read and write.
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import mammoth from "mammoth";
+import { asLang, LANGUAGES, type Lang } from "./language";
 import { callClaude, type ClaudeArgs, type ContentBlock } from "./claude";
 
 /** Bump when the prompt or tool changes, so cached drafts are re-extracted. */
@@ -110,6 +108,7 @@ const TOOL = {
 };
 
 function languageName(code: string): string {
+  if (code === "pt") return `${LANGUAGES.pt.fullName} (pt-BR)`;
   try {
     const name = new Intl.DisplayNames(["en"], { type: "language" }).of(code);
     return name && name !== code ? `${name} (${code})` : code;
@@ -233,7 +232,7 @@ export type ExtractResult =
   | { status: "ok"; uploadId: string | null; items: DraftItem[] }
   | { status: "published"; lessonId: string | null };
 
-export type ExtractContext = { db: SupabaseClient; admin: SupabaseClient; userId: string };
+export type ExtractContext = { db: SupabaseClient; userId: string };
 
 /** SHA-256 of the text or the file bytes; of both hashes when both are given. */
 export function contentHash(text: string | undefined, file: Uint8Array | undefined): string {
@@ -294,17 +293,27 @@ async function insertDraftItems(db: SupabaseClient, uploadId: string, items: Dra
   if (error) throw new Error(`draft items insert failed: ${error.message}`);
 }
 
-async function mayUpload(ctx: ExtractContext, studentId: string): Promise<boolean> {
-  if (ctx.userId === studentId) return true;
+/**
+ * The language this caller's material for this student is in: the one the
+ * student is studying for their own, the link's for a tutor's. Null when the
+ * caller may not add material here. The database sets an upload's language the
+ * same way (0013_languages.sql).
+ */
+async function uploadLanguage(ctx: ExtractContext, studentId: string): Promise<Lang | null> {
+  if (ctx.userId === studentId) {
+    const { data, error } = await ctx.db.from("profiles").select("language").eq("id", studentId).single();
+    if (error || !data) throw new Error(`student language read failed: ${error?.message}`);
+    return asLang(data.language);
+  }
   const { data, error } = await ctx.db
     .from("tutor_links")
-    .select("id")
+    .select("language")
     .eq("tutor_id", ctx.userId)
     .eq("student_id", studentId)
     .eq("status", "active")
     .limit(1);
   if (error) throw new Error(`link check failed: ${error.message}`);
-  return data.length > 0;
+  return data.length ? asLang(data[0].language) : null;
 }
 
 /**
@@ -317,11 +326,14 @@ export async function extractUploadWith(
   input: UploadInput,
   deps?: { call?: CallFn; version?: string },
 ): Promise<ExtractResult> {
-  const { db, admin, userId } = ctx;
+  const { db, userId } = ctx;
   const { studentId } = input;
-  const version = deps?.version ?? EXTRACT_VERSION;
 
-  if (!(await mayUpload(ctx, studentId))) throw new ExtractAccessError();
+  const language = await uploadLanguage(ctx, studentId);
+  if (!language) throw new ExtractAccessError();
+  // The same page read for another language is a different draft.
+  const base = deps?.version ?? EXTRACT_VERSION;
+  const version = language === "es" ? base : `${base}:${language}`;
 
   const hash = contentHash(input.text, input.file?.bytes);
   const { data: existing, error: findError } = await db
@@ -339,17 +351,11 @@ export async function extractUploadWith(
     return { status: "ok", uploadId: existing.id, items: await draftItemsOf(db, existing.id) };
   }
 
-  const { data: profile, error: profileError } = await admin
-    .from("profiles")
-    .select("language")
-    .eq("id", studentId)
-    .single();
-  if (profileError || !profile) throw new Error(`student language read failed: ${profileError?.message}`);
-
   const { data: topics, error: topicsError } = await db
     .from("topics")
     .select("id, name")
     .eq("student_id", studentId)
+    .eq("language", language)
     .is("merged_into", null)
     .order("name");
   if (topicsError) throw new Error(`topics read failed: ${topicsError.message}`);
@@ -357,7 +363,7 @@ export async function extractUploadWith(
   const items = await extractItems(
     {
       userId,
-      language: profile.language,
+      language,
       existingTopics: topics,
       categoryHint: input.categoryHint,
       content: {

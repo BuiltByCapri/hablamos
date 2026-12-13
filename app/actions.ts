@@ -17,7 +17,13 @@ import {
   type LinkContext,
   type SharedField,
 } from "../lib/links";
+import { asLang, isLang, LANGUAGES, type Lang } from "../lib/language";
 import { addItemWith, type NewItem } from "../lib/publish";
+import { lessonByNumber, lessonSet } from "../lib/portuguese/lessons";
+import { starterSets } from "../lib/portuguese/sets";
+import { addSetsWith, callSet } from "../lib/sets";
+import { SCENES } from "../lib/scenes";
+import type { Correction } from "../lib/talk";
 import {
   mergeTopicsWith,
   removeItemWith,
@@ -45,8 +51,8 @@ export async function inviteStudent(email: string): Promise<void> {
   await inviteStudentWith(await context(), email);
 }
 
-export async function acceptInvite(token: string): Promise<void> {
-  await acceptInviteWith(await context(), token);
+export async function acceptInvite(token: string, language: Lang): Promise<void> {
+  await acceptInviteWith(await context(), token, language);
 }
 
 export async function unlink(linkId: string): Promise<void> {
@@ -105,6 +111,71 @@ export async function saveProfileForm(form: FormData): Promise<void> {
   back("/settings", "notice", "Saved.");
 }
 
+/**
+ * Switches what the student is studying. Everything stays; each language shows
+ * its own material. The first switch to Portuguese brings its starter sets,
+ * and if they can't be added nothing changes.
+ */
+export async function setLanguageForm(form: FormData): Promise<void> {
+  const { user } = await requireUser("/settings");
+  const lang = text(form, "language");
+  if (!isLang(lang)) back("/settings", "error", "Pick a language.");
+  const db = getServerClient();
+  try {
+    if (lang === "pt") {
+      const sets = starterSets();
+      const { count, error } = await db
+        .from("lessons")
+        .select("id", { count: "exact", head: true })
+        .eq("student_id", user.id)
+        .in("import_key", sets.map((s) => `pt:${s.key}`));
+      if (error) throw new Error(error.message);
+      if ((count ?? 0) < sets.length) await addSetsWith({ db }, "pt", sets);
+    }
+    const { error } = await db.from("profiles").update({ language: lang }).eq("id", user.id);
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    console.error("language switch failed", e);
+    back("/settings", "error", "Couldn't switch just now. Try again.");
+  }
+  back("/", "notice", `You're studying ${LANGUAGES[lang].fullName}.`);
+}
+
+/** Adds a listening lesson's words to her cards. */
+export async function addLessonWordsForm(n: number): Promise<void> {
+  const path = `/lessons/${n}`;
+  await requireUser(path);
+  const lesson = lessonByNumber(n);
+  if (!lesson) redirect("/lessons");
+  try {
+    await addSetsWith({ db: getServerClient() }, "pt", [lessonSet(lesson)]);
+  } catch (e) {
+    console.error("lesson words failed", e);
+    back(path, "error", "Couldn't add those. Try again.");
+  }
+  back(path, "notice", "Added to your cards.");
+}
+
+/** Keeps corrections from a call as cards. Says whether it worked, since the call page stays up. */
+export async function keepCorrections(
+  language: Lang,
+  callId: string,
+  scene: string,
+  kept: Pick<Correction, "better" | "betterEn">[],
+): Promise<{ ok: boolean }> {
+  await requireUser("/practice");
+  const label = SCENES.find((s) => s.id === scene)?.label;
+  const set = label && isLang(language) ? callSet(callId, label, kept) : null;
+  if (!set) return { ok: false };
+  try {
+    await addSetsWith({ db: getServerClient() }, language, [set]);
+    return { ok: true };
+  } catch (e) {
+    console.error("keeping corrections failed", e);
+    return { ok: false };
+  }
+}
+
 export async function sharedSettingForm(studentId: string, field: SharedField, returnTo: string, form: FormData) {
   try {
     await updateSharedSetting(studentId, field, text(form, "value"));
@@ -142,9 +213,9 @@ export async function inviteStudentForm(form: FormData): Promise<void> {
   back("/tutor", "notice", `Invite sent to ${email.toLowerCase()}.`);
 }
 
-export async function acceptInviteForm(token: string): Promise<void> {
+export async function acceptInviteForm(token: string, form: FormData): Promise<void> {
   try {
-    await acceptInvite(token);
+    await acceptInvite(token, asLang(text(form, "language")));
   } catch (e) {
     back(`/invite/${encodeURIComponent(token)}`, "error", (e as Error).message);
   }

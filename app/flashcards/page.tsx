@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getServerClient, requireUser } from "../../lib/supabase/server";
 import { newItems } from "../../lib/material";
 import { flashcardDeck } from "../../lib/sessions";
+import { asLang } from "../../lib/language";
 import { itemStats, toRevisit } from "../../lib/progress";
 import { Flashcard } from "../../components/Flashcard";
 import { AppFoot, AppNav } from "../../components/AppNav";
@@ -22,16 +23,18 @@ function shuffled<T>(list: T[]): T[] {
 export default async function Page({ searchParams }: { searchParams: Search }) {
   const { topic, filter } = await searchParams;
   const { user, profile } = await requireUser("/flashcards");
+  const lang = asLang(profile.language);
   const db = getServerClient();
 
   const [lessonsRes, itemsRes, topicsRes, resultsRes] = await Promise.all([
-    db.from("lessons").select("id, published_at, lesson_date").eq("student_id", user.id),
+    db.from("lessons").select("id, published_at, lesson_date, title").eq("student_id", user.id).eq("language", lang),
     db
       .from("items")
       .select("id, lesson_id, topic_id, deleted_at, kind, text, meaning, example")
       .eq("student_id", user.id)
+      .eq("language", lang)
       .is("deleted_at", null),
-    db.from("topics").select("id, name").eq("student_id", user.id).is("merged_into", null).order("name"),
+    db.from("topics").select("id, name").eq("student_id", user.id).eq("language", lang).is("merged_into", null).order("name"),
     // Only results in this student's own sessions, whatever RLS would also let a tutor read.
     db.from("session_results").select("item_id, outcome, at, sessions!inner(student_id)").eq("sessions.student_id", user.id),
   ]);
@@ -40,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   }
   const topics = topicsRes.data ?? [];
   const results = resultsRes.data ?? [];
-  const lessonDay = new Map((lessonsRes.data ?? []).map((l) => [l.id, l.lesson_date]));
+  const lessonFrom = new Map((lessonsRes.data ?? []).map((l) => [l.id, l.title ?? `From ${shortDay(l.lesson_date)}`]));
   const everything = flashcardDeck(itemsRes.data ?? []);
 
   let deck = everything;
@@ -68,11 +71,16 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
     </li>
   );
 
+  const topicPicks = [
+    pick("Any", link({ filter }), !topic),
+    ...topics.map((t) => pick(t.name, link({ topic: t.id, filter }), topic === t.id)),
+  ];
+
   return (
     <main className="page">
       <AppNav tutor={profile.is_tutor} />
       <h1 className="sr-only">Practice</h1>
-      <PracticeTabs current="cards" />
+      <PracticeTabs current="cards" lang={lang} />
       <div className="filters">
         <div className="filter">
           <span className="filter-label" id="show-label">
@@ -84,16 +92,22 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
             {pick("To revisit", link({ topic, filter: "revisit" }), filter === "revisit")}
           </ul>
         </div>
-        {topics.length > 0 && (
+        {topics.length > 0 && topics.length <= 8 && (
           <div className="filter">
             <span className="filter-label" id="topic-label">
               Topic
             </span>
-            <ul aria-labelledby="topic-label">
-              {pick("Any", link({ filter }), !topic)}
-              {topics.map((t) => pick(t.name, link({ topic: t.id, filter }), topic === t.id))}
-            </ul>
+            <ul aria-labelledby="topic-label">{topicPicks}</ul>
           </div>
+        )}
+        {/* A long list would push the card off the screen, so it folds away. */}
+        {topics.length > 8 && (
+          <details className="filter filter-fold" key={topic ?? "any"}>
+            <summary>
+              <span className="filter-label">Topic</span> {topics.find((t) => t.id === topic)?.name ?? "Any"}
+            </summary>
+            <ul>{topicPicks}</ul>
+          </details>
         )}
       </div>
       {deck.length === 0 ? (
@@ -113,13 +127,14 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
         </section>
       ) : (
         <Flashcard
+          lang={lang}
           key={`${topic ?? ""}-${filter ?? ""}`}
           cards={shuffled(deck).map((i) => ({
             id: i.id,
             text: i.text,
             meaning: i.meaning,
             example: i.example,
-            from: i.lesson_id && lessonDay.get(i.lesson_id) ? `From ${shortDay(lessonDay.get(i.lesson_id)!)}` : "Added by hand",
+            from: (i.lesson_id && lessonFrom.get(i.lesson_id)) || "Added by hand",
           }))}
         />
       )}

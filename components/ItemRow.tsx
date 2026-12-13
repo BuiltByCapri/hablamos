@@ -1,5 +1,6 @@
 import { ItemEditor, type EditableItem } from "./ItemEditor";
 import { ItemHistory } from "./ItemHistory";
+import type { Lang } from "../lib/language";
 import { whenText, type ChangeRow } from "../lib/material";
 
 type Topic = { id: string; name: string };
@@ -21,6 +22,7 @@ export function ItemRow({
   viewerId,
   timeZone,
   returnTo,
+  lang = "es",
 }: {
   item: RowItem;
   changes: ChangeRow[];
@@ -28,6 +30,7 @@ export function ItemRow({
   viewerId: string;
   timeZone: string;
   returnTo: string;
+  lang?: Lang;
 }) {
   const removed = !!item.deleted_at;
   const lastEdit = [...changes]
@@ -35,14 +38,14 @@ export function ItemRow({
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
   return (
     <li className={removed ? "removed" : undefined}>
-      <span className="es" lang="es">
+      <span className="es" lang={lang}>
         {item.text}
         {(item.kind === "phrase" || item.kind === "grammar") && <span className="k">{item.kind}</span>}
         {removed && <span className="k">removed</span>}
       </span>
       <span className="en">{item.meaning}</span>
       {item.example && (
-        <span className="ex" lang="es">
+        <span className="ex" lang={lang}>
           {item.example}
         </span>
       )}
@@ -54,7 +57,7 @@ export function ItemRow({
         .
       </p>
       <div className="item-actions">
-        {!removed && <ItemEditor item={item} topics={topics} returnTo={returnTo} />}
+        {!removed && <ItemEditor lang={lang} item={item} topics={topics} returnTo={returnTo} />}
         <details className="mini">
           <summary>History</summary>
           <div className="mini-body">

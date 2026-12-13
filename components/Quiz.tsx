@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { buildQuiz, checkAnswer, selectItems, SKILLS, type Mark, type Question, type QuizItem, type QuizScope, type Skill } from "../lib/quiz";
+import { LANGUAGES, type Lang } from "../lib/language";
 import { AccentBar } from "./AccentBar";
 import { Say, VoiceProvider } from "./Say";
 
@@ -14,15 +15,12 @@ async function post(body: Record<string, unknown>): Promise<Response> {
   return fetch("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 }
 
-const ASK: Record<string, string> = {
-  "type:es": "Write it in Spanish",
-  "type:en": "Write it in English",
-  "pick:es": "Pick the Spanish",
-  "pick:en": "Pick the meaning",
-  "gap:es": "Fill the gap",
-  "conjugate:es": "Present tense",
-  "nationality:es": "Fill the gap",
-};
+function askFor(q: Question): string {
+  if (q.type === "gap" || q.type === "nationality") return "Fill the gap";
+  if (q.type === "conjugate") return "Present tense";
+  if (q.type === "type") return `Write it in ${q.answerLang === "en" ? "English" : LANGUAGES[q.answerLang].name}`;
+  return q.answerLang === "en" ? "Pick the meaning" : `Pick the ${LANGUAGES[q.answerLang].name}`;
+}
 
 /**
  * Setup, then one question per index card, then the score and the misses.
@@ -38,6 +36,7 @@ export function Quiz(props: {
   accent: string;
   voice: string | null;
   initial: QuizScope;
+  lang: Lang;
 }) {
   const [scope, setScope] = useState<QuizScope>(props.initial);
   const [length, setLength] = useState<Length>(10);
@@ -57,8 +56,8 @@ export function Quiz(props: {
 
   const scoped = useMemo(() => selectItems(scope, props.items, props.revisitIds), [scope, props.items, props.revisitIds]);
   const available = useMemo(
-    () => buildQuiz({ items: scoped, skills: scope.skills, length: "all", accent: props.accent, seed: 1, materialItems: props.items }).length,
-    [scoped, scope.skills, props.accent, props.items],
+    () => buildQuiz({ items: scoped, skills: scope.skills, length: "all", lang: props.lang, accent: props.accent, seed: 1, materialItems: props.items }).length,
+    [scoped, scope.skills, props.accent, props.lang, props.items],
   );
 
   function toggle<K extends "letters" | "topics" | "skills">(key: K, id: string) {
@@ -83,7 +82,7 @@ export function Quiz(props: {
 
   function begin(e: FormEvent) {
     e.preventDefault();
-    start(buildQuiz({ items: scoped, skills: scope.skills, length, accent: props.accent, seed: Date.now() % 2147483647, materialItems: props.items }));
+    start(buildQuiz({ items: scoped, skills: scope.skills, length, lang: props.lang, accent: props.accent, seed: Date.now() % 2147483647, materialItems: props.items }));
   }
 
   function sessionId(): Promise<string> {
@@ -263,7 +262,7 @@ export function Quiz(props: {
                   </span>
                   <span className="fix">
                     <del className="hand">{a.given}</del>{" "}
-                    {a.q.answerLang === "es" ? <Say text={a.q.answer} className="redpen" /> : <span className="redpen">{a.q.answer}</span>}
+                    {a.q.answerLang !== "en" ? <Say text={a.q.answer} className="redpen" /> : <span className="redpen">{a.q.answer}</span>}
                   </span>
                   {a.q.why && <span className="why">{a.q.why}</span>}
                 </li>
@@ -297,7 +296,7 @@ export function Quiz(props: {
   // ---------------------------------------------------------------- a question
 
   const q = questions[index];
-  const ask = ASK[`${q.type}:${q.answerLang}`] ?? "Answer";
+  const ask = askFor(q);
   return (
     <VoiceProvider accent={props.accent} voice={props.voice}>
       <form className="quiz" onSubmit={submit} aria-label="Quiz">
@@ -376,7 +375,7 @@ export function Quiz(props: {
                   {q.why && <span className="why">↳ {q.why}</span>}
                 </>
               )}
-              {q.answerLang === "es" && (
+              {q.answerLang !== "en" && (
                 <Say text={q.answer} className="hear">
                   Hear it
                 </Say>
@@ -385,7 +384,7 @@ export function Quiz(props: {
           )}
         </div>
 
-        {q.type !== "pick" && q.answerLang === "es" && !current && <AccentBar inputRef={input} value={value} onChange={setValue} />}
+        {q.type !== "pick" && q.answerLang !== "en" && !current && <AccentBar lang={q.answerLang} inputRef={input} value={value} onChange={setValue} />}
 
         <div className="dock">
           {current ? (

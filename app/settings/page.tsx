@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getServerClient, requireUser } from "../../lib/supabase/server";
+import { asLang, LANGS, LANGUAGES } from "../../lib/language";
 import { lastChange, latestSharedChanges } from "../../lib/last-change";
-import { deleteAccountForm, saveProfileForm, sharedSettingForm, unlinkForm } from "../actions";
+import { deleteAccountForm, saveProfileForm, setLanguageForm, sharedSettingForm, unlinkForm } from "../actions";
 import { Flash } from "../../components/Flash";
 import { AppFoot, AppNav } from "../../components/AppNav";
 import { Field } from "../../components/Field";
@@ -16,8 +17,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
   const [log, { data: tutors }, { data: links }] = await Promise.all([
     latestSharedChanges(db, user.id),
     db.rpc("tutor_names_for_student"),
-    db.from("tutor_links").select("id, tutor_id").eq("student_id", user.id).eq("status", "active"),
+    db.from("tutor_links").select("id, tutor_id, language").eq("student_id", user.id).eq("status", "active"),
   ]);
+  const lang = asLang(profile.language);
   const tutorName = new Map((tutors ?? []).map((t) => [t.tutor_id, t.display_name]));
 
   const shared = (["level", "focus"] as const).map((field) => ({
@@ -33,6 +35,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
       <h1 className="title">Settings</h1>
       <p className="lede">Signed in as {user.email}</p>
       <Flash notice={notice} error={error} />
+
+      <section className="block" aria-labelledby="language-heading">
+        <h2 id="language-heading">Language</h2>
+        <form action={setLanguageForm} className="stack">
+          <div role="radiogroup" aria-labelledby="language-heading">
+            {LANGS.map((l) => (
+              <label key={l} className="check">
+                <input type="radio" name="language" value={l} defaultChecked={l === lang} />
+                <span>{LANGUAGES[l].fullName}</span>
+              </label>
+            ))}
+          </div>
+          <button type="submit" className="primary">
+            Switch
+          </button>
+        </form>
+        <p className="note">Each language keeps its own letters, cards and quizzes. Nothing is lost when you switch.</p>
+      </section>
 
       <section className="block" aria-labelledby="profile-heading">
         <h2 id="profile-heading">Profile</h2>
@@ -79,7 +99,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
           <ul className="people">
             {links.map((l) => (
               <li key={l.id}>
-                <span>{tutorName.get(l.tutor_id) || "Your tutor"}</span>
+                <span>
+                  {tutorName.get(l.tutor_id) || "Your tutor"} <span className="note">{LANGUAGES[asLang(l.language)].name}</span>
+                </span>
                 <form action={unlinkForm.bind(null, l.id, "/settings")}>
                   <button type="submit" className="link link-mono link-red">
                     Unlink

@@ -20,7 +20,7 @@ const modelItems = [
 ];
 const call = vi.fn(async (_args: ClaudeArgs) => ({ items: modelItems.map((i) => ({ ...i, existing_topic_id: i.topic_name === "Numbers" ? topicId : null })) }) as never);
 
-const ctx = (u: User) => ({ db: u.client, admin: admin(), userId: u.id });
+const ctx = (u: User) => ({ db: u.client, userId: u.id });
 let n = 0;
 const fresh = (): UploadInput => ({ studentId: student.id, text: `notes ${Date.now()} ${n++}: uno, ser vs estar` });
 
@@ -31,8 +31,9 @@ beforeAll(async () => {
   stranger = await makeUser(uniqueEmail("ex-stranger"));
   await link(tutor.id, student.id, "active");
   await link(endedTutor.id, student.id, "ended");
-  await admin().from("profiles").update({ language: "fr" }).eq("id", student.id);
-  const { data, error } = await admin().from("topics").insert({ student_id: student.id, name: "Numbers" }).select("id").single();
+  // The tutor teaches Portuguese, whatever the student is studying.
+  await admin().from("tutor_links").update({ language: "pt" }).eq("tutor_id", tutor.id).eq("student_id", student.id);
+  const { data, error } = await admin().from("topics").insert({ student_id: student.id, name: "Numbers", language: "pt" }).select("id").single();
   if (error) throw new Error(error.message);
   topicId = data.id;
 });
@@ -48,12 +49,12 @@ describe("extractUploadWith", () => {
     expect(out.items.map((i) => i.text)).toEqual(["uno", "ser vs estar", "¿cuánto cuesta?"]);
     expect(out.items[0].topic).toEqual({ existingId: topicId });
     expect(out.items[2].topic).toEqual({ newName: "Shopping" });
-    // The student's language reached the prompt, read past the tutor's RLS.
-    expect(call.mock.calls[0][0].system).toContain("French");
+    // The link's language reached the prompt.
+    expect(call.mock.calls[0][0].system).toContain("Brazilian Portuguese");
     expect(call.mock.calls[0][0].system).toContain("Numbers");
 
     const { data: up } = await admin().from("uploads").select("*").eq("id", out.uploadId!).single();
-    expect(up).toMatchObject({ student_id: student.id, uploader_id: tutor.id, status: "draft", extract_version: EXTRACT_VERSION });
+    expect(up).toMatchObject({ student_id: student.id, uploader_id: tutor.id, status: "draft", extract_version: `${EXTRACT_VERSION}:pt`, language: "pt" });
   });
 
   it("the same content uploaded twice calls Claude once", async () => {

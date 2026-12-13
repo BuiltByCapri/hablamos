@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServerClient, requireUser } from "../../../lib/supabase/server";
+import { asLang } from "../../../lib/language";
 import { latestMerge, planUndoMerge, type ChangeRow } from "../../../lib/material";
 import { lessonDateForm, mergeTopicsForm, renameTopicForm, undoMergeForm } from "../../actions";
 import { Flash } from "../../../components/Flash";
@@ -23,7 +24,7 @@ export default async function TopicPage({ params, searchParams }: { params: Para
 
   // Row level security answers for the viewer: the student, or a tutor with an
   // active link. Anyone else gets no row, so the page is a 404 for them.
-  const { data: topic, error: topicError } = await db.from("topics").select("id, student_id, name, merged_into").eq("id", id).maybeSingle();
+  const { data: topic, error: topicError } = await db.from("topics").select("id, student_id, name, merged_into, language").eq("id", id).maybeSingle();
   if (topicError) throw new Error(`topic read failed: ${topicError.message}`);
   if (!topic) notFound();
   const returnTo = `/topics/${id}`;
@@ -31,7 +32,7 @@ export default async function TopicPage({ params, searchParams }: { params: Para
   const home = own ? "/" : "/tutor";
 
   const [topicsRes, itemsRes, mergedFromRes] = await Promise.all([
-    db.from("topics").select("id, name").eq("student_id", topic.student_id).is("merged_into", null).order("name"),
+    db.from("topics").select("id, name").eq("student_id", topic.student_id).eq("language", topic.language).is("merged_into", null).order("name"),
     db
       .from("items")
       .select("id, kind, text, meaning, example, explanation, topic_id, created_by, created_by_name, last_edited_at, deleted_at, lesson_id")
@@ -113,7 +114,7 @@ export default async function TopicPage({ params, searchParams }: { params: Para
 
   const lessonIds = [...new Set((items ?? []).map((i) => i.lesson_id).filter((l): l is string => !!l))];
   const lessonsRes = lessonIds.length
-    ? await db.from("lessons").select("id, lesson_date, publisher_name, source").in("id", lessonIds).order("lesson_date", { ascending: false })
+    ? await db.from("lessons").select("id, lesson_date, publisher_name, source, title").in("id", lessonIds).order("lesson_date", { ascending: false })
     : { data: [], error: null };
   if (lessonsRes.error) throw new Error(`lessons read failed: ${lessonsRes.error.message}`);
   const lessons = lessonsRes.data;
@@ -130,6 +131,7 @@ export default async function TopicPage({ params, searchParams }: { params: Para
       viewerId={user.id}
       timeZone={profile.timezone}
       returnTo={returnTo}
+      lang={asLang(topic.language)}
     />
   );
 
@@ -193,7 +195,7 @@ export default async function TopicPage({ params, searchParams }: { params: Para
           <div className="disclosure-body">
             {(lessons ?? []).map((l) => (
               <form key={l.id} action={lessonDateForm.bind(null, l.id, returnTo)} className="row">
-                <Field label={l.source === "tutor" ? `Lesson with ${l.publisher_name}` : "Your upload"} className="grow">
+                <Field label={l.source === "tutor" ? `Lesson with ${l.publisher_name}` : (l.title ?? "Your upload")} className="grow">
                   <input type="date" name="date" defaultValue={l.lesson_date} required />
                 </Field>
                 <button type="submit">Save</button>

@@ -135,6 +135,7 @@ export type Database = {
       };
       items: {
         Row: {
+          language: string;
           created_at: string;
           created_by: string | null;
           created_by_name: string | null;
@@ -155,6 +156,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          language?: string;
           created_at?: string;
           created_by?: string | null;
           created_by_name?: string | null;
@@ -174,6 +176,7 @@ export type Database = {
           topic_id: string;
         };
         Update: {
+          language?: string;
           created_at?: string;
           created_by?: string | null;
           created_by_name?: string | null;
@@ -232,6 +235,8 @@ export type Database = {
       };
       lessons: {
         Row: {
+          language: string;
+          title: string | null;
           id: string;
           import_key: string | null;
           lesson_date: string;
@@ -244,6 +249,8 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          language?: string;
+          title?: string | null;
           id?: string;
           import_key?: string | null;
           lesson_date?: string;
@@ -255,6 +262,8 @@ export type Database = {
           tutor_id?: string | null;
         };
         Update: {
+          language?: string;
+          title?: string | null;
           id?: string;
           import_key?: string | null;
           lesson_date?: string;
@@ -530,6 +539,7 @@ export type Database = {
       };
       topics: {
         Row: {
+          language: string;
           created_at: string;
           id: string;
           merged_at: string | null;
@@ -539,6 +549,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          language?: string;
           created_at?: string;
           id?: string;
           merged_at?: string | null;
@@ -547,6 +558,7 @@ export type Database = {
           student_id: string;
         };
         Update: {
+          language?: string;
           created_at?: string;
           id?: string;
           merged_at?: string | null;
@@ -573,6 +585,7 @@ export type Database = {
       };
       tutor_links: {
         Row: {
+          language: string;
           created_at: string;
           ended_at: string | null;
           id: string;
@@ -584,6 +597,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          language?: string;
           created_at?: string;
           ended_at?: string | null;
           id?: string;
@@ -594,6 +608,7 @@ export type Database = {
           tutor_id: string;
         };
         Update: {
+          language?: string;
           created_at?: string;
           ended_at?: string | null;
           id?: string;
@@ -622,6 +637,7 @@ export type Database = {
       };
       uploads: {
         Row: {
+          language: string;
           content_hash: string;
           created_at: string;
           extract_version: string;
@@ -633,6 +649,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          language?: string;
           content_hash: string;
           created_at?: string;
           extract_version: string;
@@ -643,6 +660,7 @@ export type Database = {
           uploader_id?: string | null;
         };
         Update: {
+          language?: string;
           content_hash?: string;
           created_at?: string;
           extract_version?: string;
@@ -681,6 +699,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_sets: { Args: { p_language: string; p_sets: Json }; Returns: number };
       add_item: { Args: { p_item: Json }; Returns: string };
       increment_claude_usage: { Args: { p_user: string; p_day: string }; Returns: number };
       is_linked_tutor: { Args: { student: string }; Returns: boolean };

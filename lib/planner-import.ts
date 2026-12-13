@@ -129,7 +129,7 @@ export async function importPlannerSets(
   const name = student.display_name?.trim() || student.email || "";
 
   const topics = must<{ id: string; name: string }[]>(
-    await db.from("topics").select("id, name").eq("student_id", student.id).is("merged_into", null),
+    await db.from("topics").select("id, name").eq("student_id", student.id).eq("language", "es").is("merged_into", null),
     "reading topics",
   );
   const keys: string[] = [];
@@ -203,7 +203,7 @@ export async function importPlannerSets(
     }
     if (made.error?.code !== UNIQUE_VIOLATION) throw new Error(`creating topic ${topicName} failed: ${made.error?.message}`);
     const found = must<{ id: string }[]>(
-      await db.from("topics").select("id").eq("student_id", student.id).is("merged_into", null).ilike("name", topicName.replace(/[\\%_]/g, "\\$&")),
+      await db.from("topics").select("id").eq("student_id", student.id).eq("language", "es").is("merged_into", null).ilike("name", topicName.replace(/[\\%_]/g, "\\$&")),
       "reading a topic",
     );
     if (!found[0]) throw new Error(`topic ${topicName} could not be found or made`);

@@ -14,7 +14,7 @@ const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], var
 
 export const metadata = {
   title: "Hablamos",
-  description: "Spanish speaking practice.",
+  description: "Spanish and Brazilian Portuguese speaking practice.",
 };
 
 export const viewport = {

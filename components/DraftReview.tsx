@@ -7,6 +7,7 @@
 import { useState, type FormEvent } from "react";
 import { shrinkImage, TOO_LARGE_MESSAGE, uploadVerdict } from "../lib/client-upload";
 import type { DraftItem, Kind } from "../lib/extract";
+import { LANGUAGES, type Lang } from "../lib/language";
 import { Field } from "./Field";
 
 type Topic = { id: string; name: string };
@@ -38,12 +39,14 @@ export function DraftReview({
   topics,
   role,
   doneHref,
+  lang = "es",
 }: {
   studentId: string;
   studentName?: string;
   topics: Topic[];
   role: "tutor" | "student";
   doneHref: string;
+  lang?: Lang;
 }) {
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -227,9 +230,9 @@ export function DraftReview({
                   <li key={key} className="draft" aria-label={`Item ${n + 1}`}>
                     <input
                       className="es"
-                      aria-label="Spanish"
+                      aria-label={LANGUAGES[lang].name}
                       value={item.text}
-                      lang="es"
+                      lang={lang}
                       onChange={(e) => edit(key, { text: e.target.value })}
                     />
                     <input
@@ -243,7 +246,7 @@ export function DraftReview({
                       aria-label="Example"
                       placeholder="Example"
                       value={item.example ?? ""}
-                      lang="es"
+                      lang={lang}
                       onChange={(e) => edit(key, { example: e.target.value || null })}
                     />
                     {item.kind === "grammar" && (

@@ -1,12 +1,21 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { conjugatePresent, CONJUGATION_PRONOUNS, verbFamily, type Conjugation } from "../lib/spanish/conjugate";
+import * as portuguese from "../lib/portuguese/conjugate";
+import * as spanish from "../lib/spanish/conjugate";
+import type { Conjugation } from "../lib/spanish/conjugate";
+import type { Lang } from "../lib/language";
 import { AccentBar } from "./AccentBar";
 import { Say } from "./Say";
 
-/** Type a verb, see its six present-tense forms. */
-export function Conjugator() {
+const TABLES = {
+  es: { ...spanish, example: "hablar, tener or llamarse" },
+  pt: { ...portuguese, example: "falar, ter or chamar-se" },
+};
+
+/** Type a verb, see its present-tense forms. */
+export function Conjugator({ lang = "es" }: { lang?: Lang }) {
+  const { conjugatePresent, CONJUGATION_PRONOUNS, verbFamily, example } = TABLES[lang];
   const [value, setValue] = useState("");
   const [shown, setShown] = useState<{ raw: string; result: Conjugation | null } | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -23,12 +32,12 @@ export function Conjugator() {
     <div className="conjugator">
       <form onSubmit={go} className="row">
         <label className="field grow">
-          <span className="label-text">A verb, like hablar, tener or llamarse</span>
+          <span className="label-text">A verb, like {example}</span>
           <input
             ref={input}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            lang="es"
+            lang={lang}
             autoCapitalize="off"
             autoCorrect="off"
             autoComplete="off"
@@ -40,11 +49,10 @@ export function Conjugator() {
           Conjugate
         </button>
       </form>
-      <AccentBar inputRef={input} value={value} onChange={setValue} />
+      <AccentBar lang={lang} inputRef={input} value={value} onChange={setValue} />
       {shown && !r && (
         <p className="note" role="status">
-          Couldn&apos;t conjugate &ldquo;{shown.raw}&rdquo;. Use the infinitive, the form that ends in -ar, -er or -ir (or -se for
-          reflexive verbs).
+          Couldn&apos;t conjugate &ldquo;{shown.raw}&rdquo;. Use the infinitive, the form that ends in -ar, -er or -ir{lang === "es" ? " (or -se for reflexive verbs)" : ""}.
         </p>
       )}
       {r && (
@@ -59,7 +67,7 @@ export function Conjugator() {
                 <tr key={p}>
                   <th scope="row">
                     {p}
-                    {i === 4 && <span className="optional"> (Spain)</span>}
+                    {lang === "es" && i === 4 && <span className="optional"> (Spain)</span>}
                   </th>
                   <td>
                     <Say text={r.forms[i]} />
@@ -70,7 +78,9 @@ export function Conjugator() {
           </table>
           {!r.irregular && (
             <p className="note">
-              Built from the regular pattern. If this verb changes its stem (like pensar, pienso), check it with your tutor.
+              {lang === "es"
+                ? "Built from the regular pattern. If this verb changes its stem (like pensar, pienso), check it with your tutor."
+                : "Built from the regular pattern. A few verbs change their stem for eu (like dormir, eu durmo), so check one you haven't met."}
             </p>
           )}
         </div>

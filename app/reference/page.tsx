@@ -1,7 +1,10 @@
 import { requireUser } from "../../lib/supabase/server";
 import { AppFoot, AppNav } from "../../components/AppNav";
 import { Conjugator } from "../../components/Conjugator";
+import { Ending } from "../../components/Ending";
+import { PortugueseReference } from "../../components/PortugueseReference";
 import { Say, VoiceProvider } from "../../components/Say";
+import { asLang } from "../../lib/language";
 import { PRONOUNS } from "../../lib/spanish/planner-sets";
 import { COUNTRIES, COUNTRY_EXAMPLES, COUNTRY_QUESTIONS, NATIONALITY_RULES } from "../../lib/spanish/countries";
 import { NUMBER_PATTERNS, SER_ESTAR, SER_ESTAR_NOTE, SPANISH_ALPHABET, VERB_ENDINGS } from "../../lib/spanish/reference";
@@ -11,32 +14,11 @@ import { NUMBER_PATTERNS, SER_ESTAR, SER_ESTAR_NOTE, SPANISH_ALPHABET, VERB_ENDI
 
 const pairs = <T,>(list: T[]): [T, T][] => list.flatMap((x, i) => (i % 2 === 0 ? [[x, list[i + 1]] as [T, T]] : []));
 
-/** hablo as "habl" in ink and "o" in red pen. */
-function Ending({ word, infinitive }: { word: string; infinitive: string }) {
-  const stem = infinitive.slice(0, -2);
-  const ending = word.startsWith(stem) ? word.slice(stem.length) : word;
-  return (
-    <Say text={word} className="ending-word">
-      {word.startsWith(stem) && <span className="stem">{stem}</span>}
-      <span className="end">{ending}</span>
-    </Say>
-  );
-}
-
 export default async function ReferencePage() {
   const { profile } = await requireUser("/reference");
   const spain = profile.accent === "es-ES";
 
-  if (profile.language !== "es") {
-    return (
-      <main className="page">
-        <AppNav tutor={profile.is_tutor} />
-        <h1 className="title">Grammar &amp; reference</h1>
-        <p className="lede">The reference pages are for Spanish for now.</p>
-        <AppFoot />
-      </main>
-    );
-  }
+  if (asLang(profile.language) === "pt") return <PortugueseReference tutor={profile.is_tutor} />;
 
   return (
     <VoiceProvider accent={profile.accent} voice={profile.voice}>

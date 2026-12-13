@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import type { Lang } from "../lib/language";
 import { blankOut } from "../lib/letters";
 
 /** `from` is the line above the word: which lesson it came from. */
@@ -21,7 +22,7 @@ async function post(body: Record<string, unknown>): Promise<Response> {
  * (missed) or "I knew it" (right). The session starts
  * with the first answer, so opening and leaving creates nothing.
  */
-export function Flashcard({ cards }: { cards: Card[] }) {
+export function Flashcard({ cards, lang = "es" }: { cards: Card[]; lang?: Lang }) {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [right, setRight] = useState(0);
@@ -107,7 +108,7 @@ export function Flashcard({ cards }: { cards: Card[] }) {
     );
   }
 
-  const cloze = card.example ? (blankOut(card.example, card.text) ?? card.example) : null;
+  const cloze = card.example ? (blankOut(card.example, card.text, lang) ?? card.example) : null;
   return (
     <section aria-label="Flashcard">
       <button
@@ -123,11 +124,11 @@ export function Flashcard({ cards }: { cards: Card[] }) {
               {card.from ? `${card.from} · ` : ""}
               {index + 1} of {cards.length}
             </span>
-            <span className="big" lang="es">
+            <span className="big" lang={lang}>
               {card.text}
             </span>
             {cloze && (
-              <span className="ex2" lang="es">
+              <span className="ex2" lang={lang}>
                 {cloze}
               </span>
             )}

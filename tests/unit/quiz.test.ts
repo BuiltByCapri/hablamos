@@ -4,7 +4,7 @@ import {
   buildQuiz,
   checkAnswer,
   diffMarks,
-  PRESENT_VERBS,
+  packFor,
   selectItems,
   SKILLS,
   type Question,
@@ -134,7 +134,7 @@ describe("buildQuiz", () => {
     const material = [...words, it_("9", "bailar", "to dance", { lesson_id: "L9" })];
     const qs = buildQuiz({ ...base, items: [], skills: ["present"], materialItems: material });
     const verbs = new Set(byType(qs, "conjugate").map((q) => q.verb));
-    for (const v of PRESENT_VERBS) expect(verbs).toContain(v);
+    for (const v of packFor("es").presentVerbs) expect(verbs).toContain(v);
     expect(verbs).toContain("necesitar");
     expect(verbs).toContain("bailar");
     for (const q of byType(qs, "conjugate")) {
