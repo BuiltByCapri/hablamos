@@ -85,6 +85,31 @@ describe("languages", () => {
     expect(up.language).toBe("pt");
   });
 
+  it("keeps the language a student's own upload was read in, even after a switch", async () => {
+    const [up] = await as<{ id: string; language: string }>(
+      ME,
+      "insert into public.uploads (student_id, uploader_id, content_hash, extract_version, language) values ($1, $1, 'h3', '1', 'es') returning id, language",
+      [ME],
+    );
+    expect(up.language).toBe("es");
+  });
+
+  it("adds by hand in the language the page was in", async () => {
+    await as(ME, "select public.add_item($1, 'es')", [item("perro", "Animals")]);
+    expect(await rows("select i.language, t.language as topic from public.items i join public.topics t on t.id = i.topic_id where i.text = 'perro'")).toEqual([
+      { language: "es", topic: "es" },
+    ]);
+    await expect(as(ME, "select public.add_item($1, 'fr')", [item("chien", "Animals")])).rejects.toThrow("bad_language");
+  });
+
+  it("counts every spoken turn as activity", async () => {
+    const [s] = await as<{ id: string }>(ME, "select public.start_session('voice') as id");
+    await db.query("update public.sessions set started_at = now() - interval '20 minutes', spoke_at = now() - interval '9 minutes' where id = $1", [s.id]);
+    await as(ME, "select public.mark_spoke($1)", [s.id]);
+    const [row] = await rows<{ fresh: boolean }>("select spoke_at > now() - interval '1 minute' as fresh from public.sessions where id = $1", [s.id]);
+    expect(row.fresh).toBe(true);
+  });
+
   it("refuses to move an item, or merge a topic, across languages", async () => {
     const [es] = await rows<{ id: string }>("select id from public.topics where language = 'es' and name = 'Colors'");
     const [pt] = await rows<{ id: string }>("select id from public.topics where language = 'pt' and name = 'Colors'");

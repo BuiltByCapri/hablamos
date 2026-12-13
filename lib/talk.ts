@@ -2,12 +2,12 @@
 // here on the server from the student's own language, words and choices, so
 // nothing the browser sends reaches it except the conversation itself.
 import { ClaudeUpstreamError, type ClaudeArgs } from "./claude";
-import { LANGUAGES, type Lang } from "./language";
+import { isLang, LANGUAGES, type Lang } from "./language";
 import { lessonByNumber, type ListeningLesson } from "./portuguese/lessons";
 import { LEVELS, SCENES, type LevelId, type SceneId } from "./scenes";
 
 export type Turn = { role: "user" | "assistant"; content: string };
-export type TalkInput = { scene: SceneId; lesson: ListeningLesson | null; level: LevelId; turns: Turn[] };
+export type TalkInput = { lang: Lang; scene: SceneId; lesson: ListeningLesson | null; level: LevelId; turns: Turn[] };
 
 export class TalkInputError extends Error {
   constructor(message: string) {
@@ -29,6 +29,7 @@ export function validateTalkInput(body: unknown): TalkInput {
   if (!level) throw new TalkInputError("level is not valid");
   const lesson = b.lesson === undefined || b.lesson === null ? null : lessonByNumber(Number(b.lesson));
   if (!lesson && b.lesson !== undefined && b.lesson !== null) throw new TalkInputError("lesson is not valid");
+  if (!isLang(b.lang) || (lesson && b.lang !== "pt")) throw new TalkInputError("language is not valid");
   if (!Array.isArray(b.turns)) throw new TalkInputError("turns must be a list");
   const turns = b.turns.map((t, i): Turn => {
     const role = i % 2 === 0 ? "assistant" : "user";
@@ -38,7 +39,7 @@ export function validateTalkInput(body: unknown): TalkInput {
   });
   if (turns.length % 2 !== 0) throw new TalkInputError("the last turn must be the student's");
   // Keep the recent part, still starting on the tutor's line.
-  return { scene: scene.id, level: level.id, lesson, turns: turns.slice(-MAX_TURNS) };
+  return { lang: b.lang, scene: scene.id, level: level.id, lesson, turns: turns.slice(-MAX_TURNS) };
 }
 
 const DIALECT: Record<string, string> = {
@@ -47,6 +48,22 @@ const DIALECT: Record<string, string> = {
   "pt-BR":
     "Brazilian Portuguese as spoken in São Paulo: você, a gente, everyday spoken grammar (tá, né, pra). Never European Portuguese",
 };
+
+/**
+ * The current focus, when it belongs in a call in `lang`. A profile has one,
+ * so a tutor's counts only for the language they teach. One the student set
+ * says nothing about which, so it goes with Spanish, where it has always been.
+ */
+export function focusFor(
+  lang: Lang,
+  profile: { focus: string | null; focus_updated_by: string | null },
+  studentId: string,
+  links: { tutor_id: string; language: string }[],
+): string | null {
+  const by = profile.focus_updated_by;
+  const taught = by && by !== studentId ? links.find((l) => l.tutor_id === by)?.language : undefined;
+  return (taught ?? "es") === lang ? profile.focus : null;
+}
 
 export type TalkContext = { lang: Lang; accent: string; name: string | null; focus: string | null; words: { text: string; meaning: string }[] };
 
@@ -82,7 +99,7 @@ export function buildTalkPrompt(ctx: TalkContext, input: Pick<TalkInput, "scene"
       `They have just listened to this dialog, "${input.lesson.title}". Talk about the same situation, use its words, and get them to use them:`,
       ...input.lesson.lines.map((l) => `${l.who}: ${l.pt}`),
     );
-  if (ctx.focus) lines.push("", `Their tutor has them working on: ${ctx.focus.slice(0, 300)}`);
+  if (ctx.focus) lines.push("", `What they are working on right now: ${ctx.focus.slice(0, 300)}`);
   if (ctx.words.length)
     lines.push(
       "",
@@ -132,7 +149,7 @@ export type Correction = { better: string; betterEn: string; why: string };
 export type TalkReply = { reply: string; replyEn: string; correction: Correction | null; hint: { text: string; en: string } | null };
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-const bare = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
+const bare = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
 
 /** Checks what the model sent back. A correction that only adds accents or punctuation to what she said is dropped. */
 export function cleanReply(raw: unknown, said: string | null): TalkReply {

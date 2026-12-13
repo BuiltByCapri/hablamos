@@ -1970,6 +1970,14 @@ details > summary::-webkit-details-marker {
   color: var(--red);
 }
 
+.waiting-elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
 .call-log {
   padding: 18px var(--gutter) 10px;
 }

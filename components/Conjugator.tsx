@@ -52,7 +52,7 @@ export function Conjugator({ lang = "es" }: { lang?: Lang }) {
       <AccentBar lang={lang} inputRef={input} value={value} onChange={setValue} />
       {shown && !r && (
         <p className="note" role="status">
-          Couldn&apos;t conjugate &ldquo;{shown.raw}&rdquo;. Use the infinitive, the form that ends in -ar, -er or -ir{lang === "es" ? " (or -se for reflexive verbs)" : ""}.
+          Couldn&apos;t conjugate &ldquo;{shown.raw}&rdquo;. Use the infinitive, the form that ends in -ar, -er or -ir{lang === "es" ? " (or -se for reflexive verbs)" : " (or pôr)"}.
         </p>
       )}
       {r && (
@@ -80,7 +80,7 @@ export function Conjugator({ lang = "es" }: { lang?: Lang }) {
             <p className="note">
               {lang === "es"
                 ? "Built from the regular pattern. If this verb changes its stem (like pensar, pienso), check it with your tutor."
-                : "Built from the regular pattern. A few verbs change their stem for eu (like dormir, eu durmo), so check one you haven't met."}
+                : "Built from the regular pattern. A few verbs break it, so check one you haven't met."}
             </p>
           )}
         </div>

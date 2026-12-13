@@ -1,15 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { callClaude, ClaudeCapError, ClaudeUpstreamError } from "../../../lib/claude";
-import { asLang, speechFor } from "../../../lib/language";
+import { speechFor } from "../../../lib/language";
 import { itemStats, toRevisit } from "../../../lib/progress";
 import { getServerClient } from "../../../lib/supabase/server";
-import { buildTalkPrompt, cleanReply, REPLY_TOOL, talkMessages, TalkInputError, validateTalkInput, wordsForCall } from "../../../lib/talk";
+import { buildTalkPrompt, cleanReply, focusFor, REPLY_TOOL, talkMessages, TalkInputError, validateTalkInput, wordsForCall } from "../../../lib/talk";
 
 export const maxDuration = 60;
 
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
 
-/** POST JSON `{ scene, level, lesson?, turns }`. Answers with the tutor's next line. Always acts as the signed-in student. */
+/** POST JSON `{ lang, scene, level, lesson?, turns }`. Answers with the tutor's next line. Always acts as the signed-in student. */
 export async function POST(request: NextRequest) {
   try {
     const db = getServerClient();
@@ -27,14 +27,14 @@ export async function POST(request: NextRequest) {
 
     const { data: profile, error: profileError } = await db
       .from("profiles")
-      .select("language, accent, voice, display_name, focus")
+      .select("accent, voice, display_name, focus, focus_updated_by")
       .eq("id", me)
       .single();
     if (profileError) throw new Error(`profile read failed: ${profileError.message}`);
-    const lang = asLang(profile.language);
-    if (input.lesson && lang !== "pt") return fail(400, "bad_input");
+    // What the call screen was in, so a switch in another tab can't change it mid-call.
+    const lang = input.lang;
 
-    const [itemsRes, resultsRes] = await Promise.all([
+    const [itemsRes, resultsRes, linksRes] = await Promise.all([
       db
         .from("items")
         .select("id, kind, text, meaning, created_at")
@@ -47,8 +47,9 @@ export async function POST(request: NextRequest) {
         .select("item_id, outcome, at, sessions!inner(student_id)")
         .eq("sessions.student_id", me)
         .order("at", { ascending: false }),
+      db.from("tutor_links").select("tutor_id, language").eq("student_id", me),
     ]);
-    for (const r of [itemsRes, resultsRes]) if (r.error) throw new Error(`words read failed: ${r.error.message}`);
+    for (const r of [itemsRes, resultsRes, linksRes]) if (r.error) throw new Error(`words read failed: ${r.error.message}`);
     const revisit = toRevisit(
       itemStats((resultsRes.data ?? []).map((r) => ({ itemId: r.item_id, outcome: r.outcome, at: r.at }))),
       new Date(),
@@ -61,8 +62,7 @@ export async function POST(request: NextRequest) {
           lang,
           accent: speechFor(lang, profile).accent,
           name: profile.display_name?.trim() || null,
-          // Level and focus on the profile are her Spanish tutor's.
-          focus: lang === "es" ? profile.focus : null,
+          focus: focusFor(lang, profile, me, linksRes.data ?? []),
           words: wordsForCall(itemsRes.data ?? [], revisit),
         },
         input,

@@ -37,7 +37,7 @@ export const LESSONS: ListeningLesson[] = [
     n: 1,
     title: "Getting the check",
     sound: "The ee sound",
-    soundNote: "A final e is said ee. So gostoso keeps its o, but fome ends in mee and bife in fee.",
+    soundNote: "A final e is said ee. So fome ends in mee, and bife in fee.",
     soundWords: ["bife", "disse", "fome", "aqui"],
     brazil: "In Brazil the check comes when you ask for it. Bringing it early looks like they want you gone, so you can sit as long as you like. Say: a conta, por favor.",
     lines: [
@@ -150,7 +150,7 @@ export const LESSONS: ListeningLesson[] = [
     brazil: "When this was recorded, Brazilian supermarkets had cashiers only. Self-checkout is common in São Paulo now. The machine will ask for your CPF, a tax number. You can say no.",
     lines: [
       v("Ah, essa fila tá enorme!", "Ah, this line is huge!"),
-      m("É verdade. Vamos pagar no auto-atendimento.", "It's true. Let's pay at the self-checkout."),
+      m("É verdade. Vamos pagar no autoatendimento.", "It's true. Let's pay at the self-checkout."),
       v("Onde fica a máquina?", "Where is the machine?"),
       m("Está lá na entrada.", "It's over there at the entrance."),
       v("Você sabe como se usa essa coisa aqui?", "Do you know how to use this thing?"),

@@ -3,6 +3,7 @@ import { getServerClient, requireUser } from "../lib/supabase/server";
 import { newItems } from "../lib/material";
 import { asLang, LANGUAGES } from "../lib/language";
 import { describeKinds, groupLetters, letterName, shortDay, type Letter as LetterData } from "../lib/letters";
+import { setLanguageForm } from "./actions";
 import { Flash } from "../components/Flash";
 import { AppFoot, AppNav } from "../components/AppNav";
 import { Letter } from "../components/Letter";
@@ -16,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   const hello = LANGUAGES[lang].hello;
   const db = getServerClient();
 
-  const [lessonsRes, itemsRes, topicsRes] = await Promise.all([
+  const [lessonsRes, itemsRes, topicsRes, elsewhereRes] = await Promise.all([
     db.from("lessons").select("id, published_at, lesson_date, publisher_name, source, title").eq("student_id", user.id).eq("language", lang),
     db
       .from("items")
@@ -26,10 +27,20 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
       .is("deleted_at", null)
       .order("created_at"),
     db.from("topics").select("id, name").eq("student_id", user.id).eq("language", lang).is("merged_into", null).order("name"),
+    // A tutor's lesson lands in the language they teach, whichever is being studied now.
+    db
+      .from("lessons")
+      .select("id, publisher_name, language, items(id)")
+      .eq("student_id", user.id)
+      .eq("source", "tutor")
+      .neq("language", lang)
+      .is("items.deleted_at", null)
+      .order("published_at", { ascending: false })
+      .limit(1),
   ]);
 
   // A failed read must not show as an empty or all-new home, so it throws.
-  for (const r of [lessonsRes, itemsRes, topicsRes]) if (r.error) throw new Error(`home read failed: ${r.error.message}`);
+  for (const r of [lessonsRes, itemsRes, topicsRes, elsewhereRes]) if (r.error) throw new Error(`home read failed: ${r.error.message}`);
   const lessons = lessonsRes.data ?? [];
   const items = itemsRes.data ?? [];
   const topics = topicsRes.data ?? [];
@@ -51,6 +62,10 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
     return list.filter((i) => !studied.has(i.id));
   }
   const fresh = await unstudied(newItems(items, lessons, new Set()));
+  // Waiting until any of it has been studied.
+  const elsewhere = elsewhereRes.data?.[0];
+  const waiting =
+    elsewhere && elsewhere.items.length > 0 && (await unstudied(elsewhere.items)).length === elsewhere.items.length ? elsewhere : null;
   const counts = new Map<string, number>();
   for (const i of items) counts.set(i.topic_id, (counts.get(i.topic_id) ?? 0) + 1);
 
@@ -88,6 +103,18 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
       <AppNav tutor={profile.is_tutor} />
       <h1 className="sr-only">Letters</h1>
       <Flash notice={notice} error={error} />
+
+      {waiting && (
+        <form action={setLanguageForm} className="flash waiting-elsewhere">
+          <input type="hidden" name="language" value={asLang(waiting.language)} />
+          <span>
+            {waiting.publisher_name || "Your tutor"} sent a {LANGUAGES[asLang(waiting.language)].name} lesson.
+          </span>
+          <button type="submit" className="link link-mono">
+            Switch to {LANGUAGES[asLang(waiting.language)].name}
+          </button>
+        </form>
+      )}
 
       {open ? (
         <>

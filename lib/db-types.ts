@@ -700,7 +700,7 @@ export type Database = {
     };
     Functions: {
       add_sets: { Args: { p_language: string; p_sets: Json }; Returns: number };
-      add_item: { Args: { p_item: Json }; Returns: string };
+      add_item: { Args: { p_item: Json; p_language?: string }; Returns: string };
       increment_claude_usage: { Args: { p_user: string; p_day: string }; Returns: number };
       is_linked_tutor: { Args: { student: string }; Returns: boolean };
       merge_topics: { Args: { p_from: string; p_into: string }; Returns: undefined };

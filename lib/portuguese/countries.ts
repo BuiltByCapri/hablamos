@@ -6,7 +6,7 @@ import type { Country } from "../spanish/countries";
 export type PtCountry = Country & { article: "o" | "a" | "os" | "" };
 
 export const COUNTRIES: PtCountry[] = [
-  { article: "os", country: "Estados Unidos", masculine: "americano", feminine: "americana", english: "United States" },
+  { article: "os", country: "Estados Unidos", masculine: "americano", feminine: "americana", english: "United States", also: [{ masculine: "norte-americano", feminine: "norte-americana" }, { masculine: "estadunidense", feminine: "estadunidense" }] },
   { article: "o", country: "Brasil", masculine: "brasileiro", feminine: "brasileira", english: "Brazil" },
   { article: "", country: "Portugal", masculine: "português", feminine: "portuguesa", english: "Portugal" },
   { article: "o", country: "México", masculine: "mexicano", feminine: "mexicana", english: "Mexico" },

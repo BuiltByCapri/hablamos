@@ -79,6 +79,7 @@ export function DraftReview({
       }
       const form = new FormData();
       form.set("studentId", studentId);
+      form.set("language", lang);
       if (text.trim()) form.set("text", text);
       if (upload) form.set("file", upload);
       if (hint.trim()) form.set("categoryHint", hint.trim());

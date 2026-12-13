@@ -50,7 +50,14 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   if (topic) deck = deck.filter((i) => i.topic_id === topic);
   if (filter === "new") {
     const studied = new Set(results.map((r) => r.item_id));
-    const fresh = new Set(newItems(deck, lessonsRes.data ?? [], studied).map((i) => i.id));
+    const lessons = lessonsRes.data ?? [];
+    let found = newItems(deck, lessons, studied);
+    // As on Letters: with nothing new from a tutor or her own notes, it's the next set that came with the app.
+    for (const l of [...lessons].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))) {
+      if (found.length) break;
+      if (l.title) found = deck.filter((i) => i.lesson_id === l.id && !studied.has(i.id));
+    }
+    const fresh = new Set(found.map((i) => i.id));
     deck = deck.filter((i) => fresh.has(i.id));
   } else if (filter === "revisit") {
     const ids = toRevisit(itemStats(results.map((r) => ({ itemId: r.item_id, outcome: r.outcome, at: r.at }))), new Date());

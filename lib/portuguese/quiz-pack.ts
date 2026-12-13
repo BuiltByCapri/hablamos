@@ -3,6 +3,11 @@ import type { QuizPack } from "../quiz";
 import { conjugatePresent, isInfinitive, isKnownConjugation } from "./conjugate";
 import { COUNTRIES, fromCountry, pluralNationality, type PtCountry } from "./countries";
 
+// "Estou com fome" and "eu estou com fome" are the same answer, since the verb
+// already says who. Only where it does: "eu está" keeps its eu and stays wrong.
+const EU = /^eu (?=(?:(?:não|já|me|te|também) )*\S*(?:o|ou|ei|(?<![ao])i|ia|ava)(?: |$))/;
+const NOS = /^nós (?=(?:(?:não|já|nos|te|também) )*\S*mos(?: |$))/;
+
 const from = (c: unknown) => fromCountry(c as PtCountry);
 
 export const PORTUGUESE: QuizPack = {
@@ -10,6 +15,7 @@ export const PORTUGUESE: QuizPack = {
   article: /^(o|a|os|as|um|uma|uns|umas)\s+/,
   subject: /^(eu|você|ele|ela|a gente|nós|vocês|eles|elas)\s+/,
   presentVerbs: ["ser", "estar", "ter", "ir", "fazer", "poder", "querer", "falar", "comer", "abrir"],
+  loosen: (s) => s.replace(EU, "").replace(NOS, "").replace(/\b(segunda|terça|quarta|quinta|sexta)[- ]feira\b/g, "$1"),
   conjugate: conjugatePresent,
   isInfinitive,
   isKnown: isKnownConjugation,

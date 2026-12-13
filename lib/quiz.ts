@@ -32,6 +32,8 @@ export type QuizPack = {
   subject: RegExp;
   /** The verbs "Present tense verbs" always covers, plus every verb in her material. */
   presentVerbs: string[];
+  /** Evens out what may be written more than one way, like a subject pronoun the verb already gives away. */
+  loosen?: (cleaned: string) => string;
   conjugate: (verb: string) => Conjugation | null;
   isInfinitive: (text: string, meaning: string) => boolean;
   isKnown: (verb: string) => boolean;
@@ -82,6 +84,8 @@ export type Question = {
   /** The expected answer, as shown when she misses. */
   answer: string;
   answerLang: Lang | "en";
+  /** Other right answers, never shown. */
+  also?: string[];
   /** Pick: four choices, one of them the answer. */
   choices?: string[];
   /** Gap: the meaning, as a hint under the sentence. */
@@ -139,12 +143,15 @@ export function selectItems<I extends QuizItem>(scope: QuizScope, items: I[], re
 
 const EN_ARTICLE = /^(the|a|an)\s+/;
 
-/** Lowercase, no ¿¡?!, no final period, single spaces. Accents stay: they count. */
+/** Lowercase, no ¿¡?!, commas or final period, single spaces. Accents stay: they count. */
 function clean(s: string): string {
   return s
     .normalize("NFC")
     .toLowerCase()
     .replace(/[¿¡?!]/g, "")
+    .replace(/,(?=\d{3}\b)/g, "")
+    .replace(/,/g, " ")
+    .replace(/[\u2018\u2019]/g, "'")
     .replace(/[.…]+\s*$/, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -156,17 +163,27 @@ function alternatives(answer: string, lang: Lang | "en"): string[] {
   const out = new Set<string>();
   for (const p of parts) {
     let c = clean(p);
-    if (lang === "en") c = englishForm(c);
+    c = lang === "en" ? englishForm(c) : (packFor(lang).loosen?.(c) ?? c);
     if (c) out.add(c);
   }
   return [...out];
 }
 
-/** English: no parenthetical notes, "to" optional, 1,000 the same as 1000. */
+const CONTRACTIONS: [RegExp, string][] = [
+  [/\bcan't\b|\bcan not\b/g, "cannot"],
+  [/\bwon't\b/g, "will not"],
+  [/n't\b/g, " not"],
+  [/'m\b/g, " am"],
+  [/'re\b/g, " are"],
+  [/'ve\b/g, " have"],
+  [/'ll\b/g, " will"],
+  [/\b(it|that|what|where|who|how|there|here|he|she)'s\b/g, "$1 is"],
+];
+
+/** English: no parenthetical notes, "to" optional, contractions written out. */
 function englishForm(s: string): string {
-  return s
+  return CONTRACTIONS.reduce((t, [from, to]) => t.replace(from, to), s)
     .replace(/\([^)]*\)/g, "")
-    .replace(/(\d),(?=\d{3}\b)/g, "$1")
     .replace(/^to\s+/, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -216,12 +233,12 @@ export function diffMarks(expected: string, given: string): Mark[] {
  */
 export function checkAnswer(q: Question, given: string): { right: boolean; marks: Mark[] } {
   let g = clean(given);
-  if (q.answerLang === "en") g = englishForm(g);
+  g = q.answerLang === "en" ? englishForm(g) : (packFor(q.answerLang).loosen?.(g) ?? g);
   if (q.type === "conjugate" && q.answerLang !== "en") g = g.replace(packFor(q.answerLang).subject, "");
   const article = q.answerLang === "en" ? EN_ARTICLE : packFor(q.answerLang).article;
   const right =
     g !== "" &&
-    alternatives(q.answer, q.answerLang).some((alt) => {
+    [q.answer, ...(q.also ?? [])].flatMap((a) => alternatives(a, q.answerLang)).some((alt) => {
       const mine = article.test(alt) ? g : g.replace(article, "");
       return mine === alt;
     });
@@ -254,6 +271,7 @@ function nationalityQuestion(pack: QuizPack, c: Country, rng: () => number): Que
     return { ...base, ...pack.sentence.reverse(woman, nat, c), why: `${nat} is someone from ${c.country}.` };
   }
   const answer = agreeingForm(c, form, pack.plural);
+  const also = c.also?.map((o) => agreeingForm({ ...c, ...o }, form, pack.plural));
   if (form === "f" || form === "m") {
     const name = pickOne(form === "f" ? pack.women : pack.men, rng);
     const same = c.masculine === c.feminine;
@@ -262,7 +280,7 @@ function nationalityQuestion(pack: QuizPack, c: Country, rng: () => number): Que
       : form === "f"
         ? `${name} is a woman, so ${c.masculine} becomes ${c.feminine}.`
         : `${name} is a man: ${c.masculine}. For a woman it would be ${c.feminine}.`;
-    return { ...base, prompt: pack.sentence.one(name, c), answer, why };
+    return { ...base, prompt: pack.sentence.one(name, c), answer, also, why };
   }
   const [a, b] =
     form === "fp" ? twoOf(pack.women, rng) : form === "mp" ? twoOf(pack.men, rng) : ([pickOne(pack.men, rng), pickOne(pack.women, rng)] as [string, string]);
@@ -272,7 +290,7 @@ function nationalityQuestion(pack: QuizPack, c: Country, rng: () => number): Que
       : form === "mp"
         ? `Two men take the masculine plural: ${answer}.`
         : `A man and a woman together take the masculine plural: ${answer}.`;
-  return { ...base, prompt: pack.sentence.two(a, b, c), answer, why };
+  return { ...base, prompt: pack.sentence.two(a, b, c), answer, also, why };
 }
 
 // ---------------------------------------------------------------- conjugation
@@ -329,7 +347,19 @@ export function verbsIn(items: QuizItem[], lang: Lang = "es"): string[] {
 
 // ---------------------------------------------------------------- items
 
-function itemQuestion(pack: QuizPack, item: QuizItem, pool: QuizItem[], rng: () => number): Question {
+/** Finds the cards that share a prompt with one: the same word with two meanings, or two words for one. */
+function twinFinder(pack: QuizPack, all: QuizItem[]) {
+  const index = (side: "text" | "meaning", lang: Lang | "en") => {
+    const by = new Map<string, QuizItem[]>();
+    for (const i of all) for (const a of alternatives(i[side], lang)) by.set(a, [...(by.get(a) ?? []), i]);
+    return (item: QuizItem) => new Set(alternatives(item[side], lang).flatMap((a) => by.get(a) ?? []).filter((i) => i.id !== item.id));
+  };
+  return { text: index("text", pack.lang), meaning: index("meaning", "en") };
+}
+
+function itemQuestion(pack: QuizPack, item: QuizItem, pool: QuizItem[], twins: ReturnType<typeof twinFinder>, rng: () => number): Question {
+  // Whatever answers the same prompt is right too, and never offered as a wrong choice.
+  const same = { toTarget: twins.meaning(item), toEnglish: twins.text(item) };
   const options: (() => Question | null)[] = [];
   const type = (toTarget: boolean): Question => ({
     key: `item:${item.id}`,
@@ -339,6 +369,7 @@ function itemQuestion(pack: QuizPack, item: QuizItem, pool: QuizItem[], rng: () 
     promptLang: toTarget ? "en" : pack.lang,
     answer: toTarget ? item.text : item.meaning,
     answerLang: toTarget ? pack.lang : "en",
+    also: [...(toTarget ? same.toTarget : same.toEnglish)].map((i) => (toTarget ? i.text : i.meaning)),
   });
   options.push(() => type(true), () => type(false));
 
@@ -351,6 +382,7 @@ function itemQuestion(pack: QuizPack, item: QuizItem, pool: QuizItem[], rng: () 
     const candidates = shuffle(pool, rng).sort((x, y) => Number(y.topic_id === item.topic_id) - Number(x.topic_id === item.topic_id));
     for (const other of candidates) {
       if (other.id === item.id || other.kind !== item.kind) continue;
+      if ([...(toTarget ? same.toTarget : same.toEnglish)].some((t) => t.id === other.id)) continue;
       const s = side(other);
       if (seen.has(clean(s))) continue;
       seen.add(clean(s));
@@ -422,7 +454,8 @@ export function buildQuiz(opts: BuildOptions): Question[] {
   const persons = pack.persons(opts.accent);
   const studied = opts.items.filter((i) => i.kind === "word" || i.kind === "phrase");
 
-  const itemQs = shuffle(studied, rng).map((i) => itemQuestion(pack, i, studied, rng));
+  const twins = twinFinder(pack, [...new Map([...(opts.materialItems ?? []), ...opts.items].filter((i) => i.kind !== "grammar").map((i) => [i.id, i])).values()]);
+  const itemQs = shuffle(studied, rng).map((i) => itemQuestion(pack, i, studied, twins, rng));
 
   const scopeVerbs = verbsIn(opts.items, pack.lang);
   let verbQs: Question[];

@@ -17,7 +17,7 @@ import {
   type LinkContext,
   type SharedField,
 } from "../lib/links";
-import { asLang, isLang, LANGUAGES, type Lang } from "../lib/language";
+import { isLang, LANGUAGES, type Lang } from "../lib/language";
 import { addItemWith, type NewItem } from "../lib/publish";
 import { lessonByNumber, lessonSet } from "../lib/portuguese/lessons";
 import { starterSets } from "../lib/portuguese/sets";
@@ -68,8 +68,8 @@ export async function updateSharedSetting(studentId: string, field: SharedField,
 }
 
 /** Adds one item to the caller's own material. Throws on failure. */
-export async function addItem(item: NewItem): Promise<void> {
-  await addItemWith({ db: getServerClient() }, item);
+export async function addItem(item: NewItem, language?: Lang): Promise<void> {
+  await addItemWith({ db: getServerClient() }, item, language);
 }
 
 // ---------------------------------------------------------------- sign-in
@@ -188,15 +188,18 @@ export async function sharedSettingForm(studentId: string, field: SharedField, r
 export async function addItemForm(form: FormData): Promise<void> {
   const topicId = text(form, "topic");
   const kind = text(form, "kind");
-  try {
-    await addItem({
+  // What the page was in, so a page left open across a switch still files the word where it belongs.
+  const language = text(form, "language");
+  const item = {
       kind: kind as NewItem["kind"],
       text: text(form, "text"),
       meaning: text(form, "meaning"),
       example: text(form, "example") || null,
       explanation: text(form, "explanation") || null,
       ...(topicId && topicId !== "__new" ? { topicId } : { newTopicName: text(form, "new_topic") }),
-    });
+  };
+  try {
+    await addItem(item, isLang(language) ? language : undefined);
   } catch (e) {
     back("/add", "error", e instanceof Error && e.name === "PublishInputError" ? e.message : "Couldn't add that. Try again.");
   }
@@ -214,10 +217,13 @@ export async function inviteStudentForm(form: FormData): Promise<void> {
 }
 
 export async function acceptInviteForm(token: string, form: FormData): Promise<void> {
+  const page = `/invite/${encodeURIComponent(token)}`;
+  const language = text(form, "language");
+  if (!isLang(language)) back(page, "error", "Pick what they teach you.");
   try {
-    await acceptInvite(token, asLang(text(form, "language")));
+    await acceptInvite(token, language);
   } catch (e) {
-    back(`/invite/${encodeURIComponent(token)}`, "error", (e as Error).message);
+    back(page, "error", (e as Error).message);
   }
   back("/settings", "notice", "You're linked with your tutor.");
 }

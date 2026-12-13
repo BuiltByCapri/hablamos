@@ -28,7 +28,7 @@ function recognizer(): (new () => Recognition) | null {
 
 const PROBLEMS: Record<string, string> = {
   "not-allowed": "The microphone is blocked for this site. Allow it in your browser, or type instead.",
-  "service-not-allowed": "The microphone is blocked for this site. Allow it in your browser, or type instead.",
+  "service-not-allowed": "Listening is turned off on this device. On an iPhone, turn on Dictation in Settings. Or type instead.",
   "audio-capture": "No microphone found. You can type instead.",
   "no-speech": "Didn't catch anything. Try again.",
   network: "Listening needs a connection. Try again, or type instead.",
@@ -57,12 +57,23 @@ export function useListen(accent: string) {
     }
     setListening(false);
     setHeard("");
+    setProblem(null);
   }, []);
   useEffect(() => cancel, [cancel]);
+  // Anything that starts talking would be heard as her, so it ends the listening.
+  useEffect(() => {
+    if (!listening) return;
+    const tapped = (e: MouseEvent) => e.target instanceof Element && e.target.closest(".say") && cancel();
+    document.addEventListener("play", cancel, true);
+    document.addEventListener("click", tapped, true);
+    return () => {
+      document.removeEventListener("play", cancel, true);
+      document.removeEventListener("click", tapped, true);
+    };
+  }, [listening, cancel]);
 
   function start(onDone: (text: string) => void, opts: { pauseMs?: number } = {}) {
     cancel();
-    setProblem(null);
     const Make = recognizer();
     if (!Make) {
       setSupported(false);

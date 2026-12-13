@@ -32,6 +32,7 @@ export default async function AddPage({ searchParams }: { searchParams: Search }
       <details className="disclosure">
         <summary>Add one word by hand</summary>
         <form action={addItemForm} className="disclosure-body">
+          <input type="hidden" name="language" value={lang} />
           <Field label={LANGUAGES[lang].name}>
             <input name="text" required lang={lang} />
           </Field>

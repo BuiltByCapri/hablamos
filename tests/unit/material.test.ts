@@ -13,6 +13,11 @@ const item = (id: string, lesson_id: string | null, extra: Partial<ItemRef> = {}
 const lessons = [lesson("old", "2026-10-01T10:00:00Z"), lesson("new", "2026-10-20T10:00:00Z")];
 
 describe("newItems", () => {
+  it("looks past letters the app made, so a call or a starter set never hides a tutor's lesson", () => {
+    const lessons = [lesson("tutor", "2026-12-01T00:00:00Z"), { ...lesson("call", "2026-12-02T00:00:00Z"), title: "From your call" }];
+    expect(newItems([item("a", "tutor"), item("b", "call")], lessons, new Set()).map((i) => i.id)).toEqual(["a"]);
+  });
+
   it("returns only the latest-published lesson's unstudied items", () => {
     const items = [item("a", "old"), item("b", "new"), item("c", "new"), item("d", null)];
     expect(newItems(items, lessons, new Set(["c"])).map((i) => i.id)).toEqual(["b"]);

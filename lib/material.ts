@@ -7,10 +7,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ItemRef = { id: string; lesson_id: string | null; topic_id: string; deleted_at: string | null };
-export type LessonRef = { id: string; published_at: string };
+export type LessonRef = { id: string; published_at: string; title?: string | null };
 
 /**
  * Items from the most recently published lesson that have never been studied.
+ * Titled lessons are the app's own (starter sets, words from a listening
+ * lesson, corrections from a call) and are passed over, so they never hide
+ * what a tutor sent.
  * Newest is by published_at, never lesson_date, so changing a lesson's date
  * cannot make its items new. An edit does not reset it, and a removed item is
  * never new. Hand-added items have no lesson and so are never new.
@@ -18,6 +21,7 @@ export type LessonRef = { id: string; published_at: string };
 export function newItems<I extends ItemRef>(items: I[], lessons: LessonRef[], studiedItemIds: Set<string>): I[] {
   let latest: LessonRef | undefined;
   for (const l of lessons) {
+    if (l.title) continue;
     if (!latest || Date.parse(l.published_at) > Date.parse(latest.published_at)) latest = l;
   }
   if (!latest) return [];

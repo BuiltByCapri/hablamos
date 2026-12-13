@@ -18,6 +18,8 @@ alter table public.topics add column language text not null default 'es' check (
 alter table public.lessons add column language text not null default 'es' check (language in ('es', 'pt'));
 alter table public.items add column language text not null default 'es' check (language in ('es', 'pt'));
 alter table public.uploads add column language text not null default 'es' check (language in ('es', 'pt'));
+-- From here on the trigger below fills it in when the caller doesn't say.
+alter table public.uploads alter column language drop default;
 
 -- What a letter is headed, for sets and lessons that come with the app.
 alter table public.lessons add column title text;
@@ -74,7 +76,8 @@ $$;
 create trigger topics_keep_language before update on public.topics
   for each row execute function public.topics_language_guard();
 
--- The language an upload by this person for this student is in.
+-- The language an upload by this person for this student is in, when the
+-- upload doesn't say.
 create function public.upload_language(p_student uuid, p_uploader uuid)
 returns text
 language sql
@@ -100,6 +103,10 @@ as $$
 begin
   if tg_op = 'UPDATE' then
     new.language := old.language;
+  elsif new.student_id = new.uploader_id and new.language is not null then
+    -- A student's own material was read in the language they said. They may
+    -- have switched since, so the profile is not asked again.
+    null;
   else
     new.language := coalesce(public.upload_language(new.student_id, new.uploader_id), new.language);
   end if;
@@ -371,8 +378,9 @@ end;
 $$;
 
 
--- As in 0006, in the language the student is studying.
-create or replace function public.add_item(p_item jsonb)
+-- As in 0006, in the language the page was in, or the one being studied.
+drop function public.add_item(jsonb);
+create function public.add_item(p_item jsonb, p_language text default null)
 returns uuid
 language plpgsql
 security definer
@@ -386,11 +394,17 @@ begin
   if me is null then
     raise exception 'not_signed_in';
   end if;
-  select coalesce(nullif(btrim(p.display_name), ''), p.email), p.language into my_name, my_language
+  if p_language is not null and p_language not in ('es', 'pt') then
+    raise exception 'bad_language';
+  end if;
+  select coalesce(nullif(btrim(p.display_name), ''), p.email), coalesce(p_language, p.language) into my_name, my_language
   from public.profiles p where p.id = me;
   return public.publish_insert_item(me, p_item, null, 'student', me, my_name, my_language);
 end;
 $$;
+
+revoke execute on function public.add_item(jsonb, text) from public, anon;
+grant execute on function public.add_item(jsonb, text) to authenticated;
 
 -- Adds sets that come with the app to the caller's own material, each as one
 -- titled letter: starter sets, the words of a listening lesson, the
@@ -465,3 +479,34 @@ $$;
 
 revoke execute on function public.add_sets(text, jsonb) from public, anon;
 grant execute on function public.add_sets(text, jsonb) to authenticated;
+
+-- ---------------------------------------------------------------- sessions
+
+-- As in 0010, but each spoken turn moves spoke_at, so a long call is activity
+-- all the way through instead of going idle ten minutes after its first line.
+create or replace function public.mark_spoke(p_session uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  s public.sessions%rowtype;
+begin
+  if me is null then
+    raise exception 'not_signed_in';
+  end if;
+  select * into s from public.sessions where id = p_session and student_id = me for update;
+  if not found then
+    raise exception 'session_not_found';
+  end if;
+  if s.ended_at is not null or now() - public.session_last_activity(s.id) >= interval '10 minutes' then
+    raise exception 'session_finished';
+  end if;
+  if s.mode <> 'voice' then
+    raise exception 'bad_mode';
+  end if;
+  update public.sessions set spoke_at = now() where id = s.id;
+end;
+$$;

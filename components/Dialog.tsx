@@ -16,6 +16,7 @@ export function Dialog({ lines }: { lines: Line[] }) {
   const [active, setActive] = useState<number | null>(null);
   const [value, setValue] = useState("");
   const [tries, setTries] = useState<Record<number, Try>>({});
+  const list = useRef<HTMLOListElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const mic = useListen("pt-BR");
   const type = typing || !mic.supported;
@@ -43,7 +44,9 @@ export function Dialog({ lines }: { lines: Line[] }) {
     e.preventDefault();
     if (active === null || !value.trim()) return;
     check(active, value);
+    const n = active;
     setActive(null);
+    requestAnimationFrame(() => list.current?.children[n]?.querySelector<HTMLElement>(".speak-small")?.focus());
   }
 
   return (
@@ -68,7 +71,7 @@ export function Dialog({ lines }: { lines: Line[] }) {
           </label>
         )}
       </div>
-      <ol className="dialog">
+      <ol className="dialog" ref={list}>
         {lines.map((l, n) => {
           const t = tries[n];
           const listening = active === n && mic.listening;

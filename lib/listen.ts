@@ -29,7 +29,15 @@ const plain = (w: string): string => {
     .replace(/[^\p{L}\p{N}]/gu, "");
   return SPOKEN[s] ?? s;
 };
-const wordsOf = (text: string) => text.split(/\s+/).filter((w) => plain(w));
+/** "por que" counts as one word, since it sounds just like "porque". */
+const wordsOf = (text: string) => {
+  const out: string[] = [];
+  for (const w of text.split(/\s+/).filter((x) => plain(x))) {
+    if (plain(w) === "que" && out.length && out[out.length - 1].toLowerCase() === "por") out[out.length - 1] += ` ${w}`;
+    else out.push(w);
+  }
+  return out;
+};
 
 export type SaidWord = { w: string; ok: boolean };
 

@@ -226,6 +226,8 @@ export type UploadInput = {
   text?: string;
   file?: { mediaType: string; bytes: Uint8Array };
   categoryHint?: string;
+  /** What the student's own page was in. A tutor's link decides theirs. */
+  language?: Lang;
 };
 
 export type ExtractResult =
@@ -294,13 +296,14 @@ async function insertDraftItems(db: SupabaseClient, uploadId: string, items: Dra
 }
 
 /**
- * The language this caller's material for this student is in: the one the
- * student is studying for their own, the link's for a tutor's. Null when the
+ * The language this caller's material for this student is in: for their own,
+ * the one the page they sent it from was in; for a tutor's, the link's. Null when the
  * caller may not add material here. The database sets an upload's language the
  * same way (0013_languages.sql).
  */
-async function uploadLanguage(ctx: ExtractContext, studentId: string): Promise<Lang | null> {
+async function uploadLanguage(ctx: ExtractContext, studentId: string, page?: Lang): Promise<Lang | null> {
   if (ctx.userId === studentId) {
+    if (page) return page;
     const { data, error } = await ctx.db.from("profiles").select("language").eq("id", studentId).single();
     if (error || !data) throw new Error(`student language read failed: ${error?.message}`);
     return asLang(data.language);
@@ -329,7 +332,7 @@ export async function extractUploadWith(
   const { db, userId } = ctx;
   const { studentId } = input;
 
-  const language = await uploadLanguage(ctx, studentId);
+  const language = await uploadLanguage(ctx, studentId, input.language);
   if (!language) throw new ExtractAccessError();
   // The same page read for another language is a different draft.
   const base = deps?.version ?? EXTRACT_VERSION;
@@ -391,7 +394,7 @@ export async function extractUploadWith(
 
   const { data: upload, error: insertError } = await db
     .from("uploads")
-    .insert({ student_id: studentId, uploader_id: userId, content_hash: hash, extract_version: version })
+    .insert({ student_id: studentId, uploader_id: userId, content_hash: hash, extract_version: version, language })
     .select("id")
     .single();
   if (insertError) {

@@ -9,6 +9,8 @@ export type Country = {
   /** Nationality describing a woman. Same as masculine for -e and -ense forms. */
   feminine: string;
   english: string;
+  /** Other words for the same nationality, also right. */
+  also?: { masculine: string; feminine: string }[];
 };
 
 export const COUNTRIES: Country[] = [

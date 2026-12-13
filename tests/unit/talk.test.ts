@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { compareLine, joinHeard } from "../../lib/listen";
 import { callSet } from "../../lib/sets";
-import { buildTalkPrompt, cleanReply, talkMessages, validateTalkInput, wordsForCall } from "../../lib/talk";
+import { buildTalkPrompt, cleanReply, focusFor, talkMessages, validateTalkInput, wordsForCall } from "../../lib/talk";
 import { rankVoice, sentences, voicesFor } from "../../lib/voices";
 
 const a = (content: string) => ({ role: "assistant", content });
 const u = (content: string) => ({ role: "user", content });
-const ok = { scene: "free", level: "new", turns: [] as unknown[] };
+const ok = { lang: "pt", scene: "free", level: "new", turns: [] as unknown[] };
 
 describe("validateTalkInput", () => {
   it("takes an empty call and one that alternates", () => {
@@ -19,6 +19,8 @@ describe("validateTalkInput", () => {
       null,
       { ...ok, scene: "x" },
       { ...ok, level: "x" },
+      { ...ok, lang: "fr" },
+      { ...ok, lang: "es", lesson: 3 },
       { ...ok, lesson: 99 },
       { ...ok, turns: [u("oi")] },
       { ...ok, turns: [a("Oi!")] },
@@ -54,6 +56,18 @@ describe("buildTalkPrompt", () => {
   });
 });
 
+describe("focusFor", () => {
+  const links = [{ tutor_id: "br", language: "pt" }, { tutor_id: "daniel", language: "es" }];
+  const by = (id: string | null) => ({ focus: "x", focus_updated_by: id });
+  it("uses a tutor's focus only for what they teach", () => {
+    expect(focusFor("pt", by("br"), "me", links)).toBe("x");
+    expect(focusFor("es", by("br"), "me", links)).toBeNull();
+    expect(focusFor("es", by("daniel"), "me", links)).toBe("x");
+    expect(focusFor("pt", by("daniel"), "me", links)).toBeNull();
+    expect(focusFor("es", by("me"), "me", links)).toBe("x");
+  });
+});
+
 describe("cleanReply", () => {
   const raw = (better: string) => ({ reply: "Oi!", reply_en: "Hi!", correction: { better, better_en: "x", why: "y" }, hint: { text: "oi", en: "hi" } });
   it("keeps a real correction", () => {
@@ -61,6 +75,7 @@ describe("cleanReply", () => {
   });
   it("drops one that only adds accents or punctuation, or that answers nothing", () => {
     expect(cleanReply(raw("Você está bem?"), "voce esta bem").correction).toBeNull();
+    expect(cleanReply(raw("Não, obrigada. É difícil, informação de São Paulo."), "nao obrigada e dificil informacao de sao paulo").correction).toBeNull();
     expect(cleanReply(raw("Estou bem"), null).correction).toBeNull();
   });
   it("survives missing parts but not a missing reply", () => {
@@ -86,6 +101,11 @@ describe("listening", () => {
   it("forgives accents, punctuation, digits and spoken short forms", () => {
     expect(compareLine("Você está bem?", "voce ta bem").good).toBe(true);
     expect(compareLine("Quatro moedinhas.", "4 moedinhas").good).toBe(true);
+  });
+  it("hears por que, por quê and porque as one", () => {
+    for (const h of ["porque", "por que", "por quê"]) expect(compareLine("Por quê?", h).good, h).toBe(true);
+    expect(compareLine("Não acredito. Por quê?", "não acredito porque").good).toBe(true);
+    expect(compareLine("Por quê?", "por que").words.map((w) => w.w)).toEqual(["Por quê?"]);
   });
   it("marks what was missed, in order", () => {
     const out = compareLine("Vou pedir um monte então.", "vou um monte");

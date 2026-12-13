@@ -362,7 +362,7 @@ export const STARTER_SETS: StarterSet[] = [
       ["querer", "to want"],
       ["precisar", "to need", "Vou precisar de ajuda."],
       ["poder", "to be able to / can"],
-      ["ir", "to go", "Vamos ir de metrô?"],
+      ["ir", "to go", "Quer ir de metrô?"],
       ["vir", "to come", "Você quer vir comigo?"],
       ["voltar", "to come back", "Quero voltar ano que vem."],
       ["fazer", "to do / to make", "O que você vai fazer hoje?"],

@@ -87,13 +87,13 @@ export const SOUNDS: { label: string; note: string; words: [string, string][] }[
     words: [["Rio", "Rio"], ["rua", "street"], ["carro", "car"], ["caro", "expensive"]],
   },
   {
-    label: "lh is Spanish ll, nh is Spanish ñ",
-    note: "Close to the lli in million and the ny in canyon.",
+    label: "lh is the lli in million, nh is Spanish ñ",
+    note: "lh is never a y, the way ll is in Latin America: trabalho is tra-BAH-lyoo.",
     words: [["trabalho", "work"], ["filha", "daughter"], ["banheiro", "bathroom"], ["amanhã", "tomorrow"]],
   },
   {
     label: "A final l sounds like oo",
-    note: "Brasil ends in see-oo.",
+    note: "Brasil is bra-ZEE-oo.",
     words: [["Brasil", "Brazil"], ["legal", "cool"], ["hotel", "hotel"]],
   },
   {
@@ -110,13 +110,13 @@ export const SOUNDS: { label: string; note: string; words: [string, string][] }[
 
 /** Letter, English-reader respelling, and the letter's Brazilian name (what is said aloud). */
 export const ALPHABET: { l: string; p: string; n: string }[] = [
-  { l: "A", p: "ah", n: "á" }, { l: "B", p: "beh", n: "bê" }, { l: "C", p: "seh", n: "cê" }, { l: "D", p: "deh", n: "dê" },
-  { l: "E", p: "eh", n: "é" }, { l: "F", p: "eh-fee", n: "efe" }, { l: "G", p: "zheh", n: "gê" }, { l: "H", p: "ah-gah", n: "agá" },
-  { l: "I", p: "ee", n: "i" }, { l: "J", p: "zhoh-tah", n: "jota" }, { l: "K", p: "kah", n: "cá" }, { l: "L", p: "eh-lee", n: "ele" },
-  { l: "M", p: "eh-mee", n: "eme" }, { l: "N", p: "eh-nee", n: "ene" }, { l: "O", p: "aw", n: "ó" }, { l: "P", p: "peh", n: "pê" },
-  { l: "Q", p: "keh", n: "quê" }, { l: "R", p: "eh-hee", n: "erre" }, { l: "S", p: "eh-see", n: "esse" }, { l: "T", p: "teh", n: "tê" },
-  { l: "U", p: "oo", n: "u" }, { l: "V", p: "veh", n: "vê" }, { l: "W", p: "dah-blee-oo", n: "dáblio" }, { l: "X", p: "sheess", n: "xis" },
-  { l: "Y", p: "eep-see-lohn", n: "ípsilon" }, { l: "Z", p: "zeh", n: "zê" },
+  { l: "A", p: "ah", n: "á" }, { l: "B", p: "bay", n: "bê" }, { l: "C", p: "say", n: "cê" }, { l: "D", p: "day", n: "dê" },
+  { l: "E", p: "eh", n: "é" }, { l: "F", p: "eh-fee", n: "efe" }, { l: "G", p: "zhay", n: "gê" }, { l: "H", p: "ah-gah", n: "agá" },
+  { l: "I", p: "ee", n: "i" }, { l: "J", p: "zhaw-tah", n: "jota" }, { l: "K", p: "kah", n: "cá" }, { l: "L", p: "eh-lee", n: "ele" },
+  { l: "M", p: "eh-mee", n: "eme" }, { l: "N", p: "eh-nee", n: "ene" }, { l: "O", p: "aw", n: "ó" }, { l: "P", p: "pay", n: "pê" },
+  { l: "Q", p: "kay", n: "quê" }, { l: "R", p: "eh-hee", n: "erre" }, { l: "S", p: "eh-see", n: "esse" }, { l: "T", p: "tay", n: "tê" },
+  { l: "U", p: "oo", n: "u" }, { l: "V", p: "vay", n: "vê" }, { l: "W", p: "dah-blee-oo", n: "dáblio" }, { l: "X", p: "sheess", n: "xis" },
+  { l: "Y", p: "eep-see-lohn", n: "ípsilon" }, { l: "Z", p: "zay", n: "zê" },
 ];
 
 export const NUMBER_PATTERNS: { label: string; note: string; words: string[] }[] = [
@@ -134,7 +134,7 @@ export const NUMBER_PATTERNS: { label: string; note: string; words: string[] }[]
   },
   {
     label: "Hundreds",
-    note: 'cem on its own, cento when more follows, and "e" between every part. The hundreds change for feminine things: duzentas pessoas.',
+    note: 'cem on its own, cento when more follows (but cem mil), and "e" between every part. The hundreds change for feminine things: duzentas pessoas.',
     words: ["cem", "cento e dez", "duzentos", "trezentos", "quinhentos", "novecentos e cinquenta"],
   },
   { label: "Thousands", note: "mil alone, never um mil. Prices: R$ 1.500 is mil e quinhentos reais.", words: ["mil", "dois mil", "mil e quinhentos", "um milhão"] },

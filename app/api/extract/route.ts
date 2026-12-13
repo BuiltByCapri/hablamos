@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getServerClient } from "../../../lib/supabase/server";
+import { isLang } from "../../../lib/language";
 import { ClaudeCapError, ClaudeUpstreamError } from "../../../lib/claude";
 import {
   ExtractAccessError,
@@ -18,7 +19,8 @@ const FORM_OVERHEAD = 64 * 1024;
 const fail = (status: number, error: string, extra?: object) => NextResponse.json({ error, ...extra }, { status });
 
 /**
- * POST multipart `studentId`, `text?`, `file?`, `categoryHint?`. Returns
+ * POST multipart `studentId`, `text?`, `file?`, `categoryHint?`, `language?`
+ * (what a student's own page was in; a tutor's link decides theirs). Returns
  * `{ uploadId, items }`, reusing the caller's earlier draft of the same
  * content. A material already published comes back as 409.
  */
@@ -51,6 +53,8 @@ export async function POST(request: NextRequest) {
     }
 
     const input: UploadInput = { studentId, text };
+    const language = form.get("language");
+    if (isLang(language)) input.language = language;
     const hint = form.get("categoryHint");
     if (typeof hint === "string" && hint.trim()) input.categoryHint = hint.trim().slice(0, 200);
     if (file) {

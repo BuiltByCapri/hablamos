@@ -52,6 +52,52 @@ export const IRREGULAR_VERBS: Record<string, string[]> = {
   odiar: ["odeio", "odeia", "odiamos", "odeiam"],
 };
 
+/**
+ * Verbs that break the pattern in a way others share. `rest` is the verb
+ * without the ending its family is named for.
+ */
+const FAMILIES: { verbs: string; end: string; forms: (rest: string) => string[] }[] = [
+  { verbs: "manter obter conter deter reter entreter abster suster ater", end: "ter", forms: (r) => [`${r}tenho`, `${r}tém`, `${r}temos`, `${r}têm`] },
+  { verbs: "intervir convir provir sobrevir advir", end: "vir", forms: (r) => [`${r}venho`, `${r}vém`, `${r}vimos`, `${r}vêm`] },
+  { verbs: "prever rever antever", end: "ver", forms: (r) => [`${r}vejo`, `${r}vê`, `${r}vemos`, `${r}veem`] },
+  { verbs: "supor propor compor dispor expor impor opor depor repor transpor pressupor indispor sobrepor contrapor decompor recompor justapor", end: "por", forms: (r) => [`${r}ponho`, `${r}põe`, `${r}pomos`, `${r}põem`] },
+  { verbs: "satisfazer desfazer refazer", end: "fazer", forms: (r) => [`${r}faço`, `${r}faz`, `${r}fazemos`, `${r}fazem`] },
+  { verbs: "contradizer desdizer maldizer predizer", end: "dizer", forms: (r) => [`${r}digo`, `${r}diz`, `${r}dizemos`, `${r}dizem`] },
+  { verbs: "reler", end: "ler", forms: (r) => [`${r}leio`, `${r}lê`, `${r}lemos`, `${r}leem`] },
+  { verbs: "descrer", end: "crer", forms: (r) => [`${r}creio`, `${r}crê`, `${r}cremos`, `${r}creem`] },
+  { verbs: "equivaler", end: "valer", forms: (r) => [`${r}valho`, `${r}vale`, `${r}valemos`, `${r}valem`] },
+  { verbs: "requerer", end: "querer", forms: (r) => [`${r}queiro`, `${r}quer`, `${r}queremos`, `${r}querem`] },
+  { verbs: "caber", end: "caber", forms: () => ["caibo", "cabe", "cabemos", "cabem"] },
+  { verbs: "doer roer moer corroer remoer", end: "oer", forms: (r) => [`${r}oo`, `${r}ói`, `${r}oemos`, `${r}oem`] },
+  { verbs: "destruir reconstruir", end: "uir", forms: (r) => [`${r}uo`, `${r}ói`, `${r}uímos`, `${r}oem`] },
+  { verbs: "despedir impedir expedir desimpedir", end: "edir", forms: (r) => [`${r}eço`, `${r}ede`, `${r}edimos`, `${r}edem`] },
+  { verbs: "traduzir produzir conduzir reduzir seduzir introduzir deduzir induzir reproduzir luzir", end: "uzir", forms: (r) => [`${r}uzo`, `${r}uz`, `${r}uzimos`, `${r}uzem`] },
+  // i in every form but nós.
+  { verbs: "prevenir", end: "enir", forms: (r) => [`${r}ino`, `${r}ine`, `${r}enimos`, `${r}inem`] },
+  { verbs: "agredir progredir regredir transgredir", end: "edir", forms: (r) => [`${r}ido`, `${r}ide`, `${r}edimos`, `${r}idem`] },
+  { verbs: "polir", end: "olir", forms: (r) => [`${r}ulo`, `${r}ule`, `${r}olimos`, `${r}ulem`] },
+  // u for eu and nós, o for the rest, like subir.
+  { verbs: "sumir consumir", end: "umir", forms: (r) => [`${r}umo`, `${r}ome`, `${r}umimos`, `${r}omem`] },
+  { verbs: "sacudir acudir", end: "udir", forms: (r) => [`${r}udo`, `${r}ode`, `${r}udimos`, `${r}odem`] },
+  { verbs: "cuspir", end: "uspir", forms: (r) => [`${r}uspo`, `${r}ospe`, `${r}uspimos`, `${r}ospem`] },
+  { verbs: "entupir", end: "upir", forms: (r) => [`${r}upo`, `${r}ope`, `${r}upimos`, `${r}opem`] },
+  // The stress lands on a vowel that needs its accent.
+  { verbs: "reunir", end: "unir", forms: (r) => [`${r}úno`, `${r}úne`, `${r}unimos`, `${r}únem`] },
+  { verbs: "proibir coibir", end: "ibir", forms: (r) => [`${r}íbo`, `${r}íbe`, `${r}ibimos`, `${r}íbem`] },
+  { verbs: "saudar", end: "udar", forms: (r) => [`${r}údo`, `${r}úda`, `${r}udamos`, `${r}údam`] },
+  { verbs: "arruinar", end: "inar", forms: (r) => [`${r}íno`, `${r}ína`, `${r}inamos`, `${r}ínam`] },
+  { verbs: "mobiliar", end: "iliar", forms: (r) => [`${r}ílio`, `${r}ília`, `${r}iliamos`, `${r}íliam`] },
+  { verbs: "incendiar ansiar mediar intermediar remediar", end: "iar", forms: (r) => [`${r}eio`, `${r}eia`, `${r}iamos`, `${r}eiam`] },
+];
+const FAMILY_FORMS = new Map(
+  FAMILIES.flatMap(({ verbs, end, forms }) => verbs.split(" ").map((v): [string, string[]] => [v, forms(v.slice(0, v.length - end.length))])),
+);
+const irregularForms = (verb: string): string[] | undefined =>
+  Object.hasOwn(IRREGULAR_VERBS, verb) ? IRREGULAR_VERBS[verb] : FAMILY_FORMS.get(verb);
+
+/** -ir verbs whose e or o stays put for eu, unlike the rest. */
+const KEEPS_VOWEL = /(erg|explod|implod)ir$/;
+
 /** Common ways people type a verb without its accent. */
 const ACCENT_FIXES: Record<string, string> = { por: "pôr" };
 
@@ -59,19 +105,27 @@ export const CONJUGATION_PRONOUNS = ["eu", "você / ele / ela / a gente", "nós"
 
 const REFLEXIVE = ["me", "se", "nos", "se"];
 
-function conjugateRegular(verb: string): string[] | null {
+function conjugateByPattern(verb: string): { forms: string[]; irregular: boolean } | null {
   const ending = verb.slice(-2);
   const stem = verb.slice(0, -2);
   if (!stem) return null;
+  const regular = (forms: string[]) => ({ forms, irregular: false });
   // passear: passeio, but passeamos.
-  if (ending === "ar" && stem.endsWith("e")) return [`${stem}io`, `${stem}ia`, `${stem}amos`, `${stem}iam`];
-  if (ending === "ar") return [`${stem}o`, `${stem}a`, `${stem}amos`, `${stem}am`];
+  if (ending === "ar" && stem.endsWith("e")) return regular([`${stem}io`, `${stem}ia`, `${stem}amos`, `${stem}iam`]);
+  if (ending === "ar") return regular([`${stem}o`, `${stem}a`, `${stem}amos`, `${stem}am`]);
   // incluir: inclui, incluímos. A verb in -guir or -quir is not one of these.
-  if (ending === "ir" && stem.endsWith("u") && !/[gq]u$/.test(stem)) return [`${stem}o`, `${stem}i`, `${stem}ímos`, `${stem}em`];
+  if (ending === "ir" && stem.endsWith("u") && !/[gq]u$/.test(stem)) return regular([`${stem}o`, `${stem}i`, `${stem}ímos`, `${stem}em`]);
+  // atrair, distrair, recair: like sair.
+  if (ending === "ir" && stem.endsWith("a")) return { forms: [`${stem}io`, `${stem}i`, `${stem}ímos`, `${stem}em`], irregular: true };
   if (ending !== "er" && ending !== "ir") return null;
   // The spelling that keeps the sound before -o: conheço, dirijo.
   const first = stem.endsWith("c") ? `${stem.slice(0, -1)}ç` : stem.endsWith("g") ? `${stem.slice(0, -1)}j` : stem.replace(/gu$/, "g");
-  return [`${first}o`, `${stem}e`, ending === "er" ? `${stem}emos` : `${stem}imos`, `${stem}em`];
+  const rest = [`${stem}e`, ending === "er" ? `${stem}emos` : `${stem}imos`, `${stem}em`];
+  // In -ir verbs a last e turns to i for eu, and an o to u: prefiro, durmo.
+  const vowel = first.match(/^(.*)([eo])([^aeiou]+)$/);
+  if (ending === "ir" && vowel && !KEEPS_VOWEL.test(verb))
+    return { forms: [`${vowel[1]}${vowel[2] === "e" ? "i" : "u"}${vowel[3]}o`, ...rest], irregular: true };
+  return regular([`${first}o`, ...rest]);
 }
 
 /**
@@ -89,9 +143,10 @@ export function conjugatePresent(input: string): Conjugation | null {
   }
   if (!/^[a-záâãàéêíóôõúç]+$/.test(verb)) return null;
   verb = ACCENT_FIXES[verb] ?? verb;
-  if (Object.hasOwn(IRREGULAR_VERBS, verb)) return { verb, forms: [...IRREGULAR_VERBS[verb]], irregular: true, reflexive: false };
-  const regular = conjugateRegular(verb);
-  return regular && { verb, forms: regular, irregular: false, reflexive: false };
+  const known = irregularForms(verb);
+  if (known) return { verb, forms: [...known], irregular: true, reflexive: false };
+  const built = conjugateByPattern(verb);
+  return built && { verb, ...built, reflexive: false };
 }
 
 const baseOf = (verb: string) => verb.replace(/-se$/, "");
@@ -126,5 +181,5 @@ export function isKnownConjugation(input: string): boolean {
   const c = conjugatePresent(input);
   if (!c) return false;
   const base = baseOf(c.verb);
-  return Object.hasOwn(IRREGULAR_VERBS, base) || KNOWN_REGULAR.has(base);
+  return !!irregularForms(base) || KNOWN_REGULAR.has(base);
 }

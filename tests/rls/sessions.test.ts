@@ -155,14 +155,14 @@ describe("finish", () => {
     expect((await finishSessionWith(ctx(ana), spoke)).counted).toBe(true);
   });
 
-  it("mark_spoke is idempotent, voice only, and only for your own live session", async () => {
+  it("mark_spoke keeps the latest time, voice only, and only for your own live session", async () => {
     const id = await startSessionWith(ctx(ana), "voice");
     await markSpokeWith(ctx(ana), id);
     const { data: first } = await admin().from("sessions").select("spoke_at").eq("id", id).single();
     await new Promise((r) => setTimeout(r, 50));
     await markSpokeWith(ctx(ana), id);
     const { data: second } = await admin().from("sessions").select("spoke_at").eq("id", id).single();
-    expect(second!.spoke_at).toBe(first!.spoke_at);
+    expect(Date.parse(second!.spoke_at!)).toBeGreaterThan(Date.parse(first!.spoke_at!));
 
     await rejects(markSpokeWith(ctx(ben), id), "not_found");
     await rejects(markSpokeWith(ctx(tutor), id), "not_found");

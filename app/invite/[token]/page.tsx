@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getAdminClient } from "../../../lib/supabase/admin";
 import { getAppUrl, getServerClient, requireUser } from "../../../lib/supabase/server";
-import { asLang, LANGS, LANGUAGES } from "../../../lib/language";
+import { LANGS, LANGUAGES } from "../../../lib/language";
 import { previewInviteWith } from "../../../lib/links";
 import { acceptInviteForm, signOut } from "../../actions";
 import { Flash } from "../../../components/Flash";
@@ -12,7 +12,7 @@ type Search = Promise<{ error?: string }>;
 export default async function InvitePage({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { token } = await params;
   const { error } = await searchParams;
-  const { user, profile } = await requireUser(`/invite/${encodeURIComponent(token)}`);
+  const { user } = await requireUser(`/invite/${encodeURIComponent(token)}`);
   const preview = await previewInviteWith(
     { db: getServerClient(), admin: getAdminClient(), appUrl: await getAppUrl() },
     token,
@@ -41,7 +41,7 @@ export default async function InvitePage({ params, searchParams }: { params: Par
               <div role="radiogroup" aria-labelledby="teaches">
                 {LANGS.map((l) => (
                   <label key={l} className="check">
-                    <input type="radio" name="language" value={l} defaultChecked={l === asLang(profile.language)} />
+                    <input type="radio" name="language" value={l} required />
                     <span>{LANGUAGES[l].fullName}</span>
                   </label>
                 ))}

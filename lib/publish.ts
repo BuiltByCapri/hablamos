@@ -3,6 +3,7 @@
 // checks what the browser sent, works out when a tutor's notice may go out,
 // and turns the database's error codes into something a route can answer with.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Lang } from "./language";
 import { KINDS, type DraftItem, type Kind } from "./extract";
 
 export const MAX_PUBLISH_ITEMS = 500;
@@ -126,11 +127,11 @@ export async function publishUploadWith(ctx: PublishContext, input: PublishInput
   return { lessonId: out.lessonId, itemCount: out.itemCount };
 }
 
-/** Adds one item to the caller's own material. Returns its id. */
-export async function addItemWith(ctx: { db: SupabaseClient }, item: NewItem): Promise<string> {
+/** Adds one item to the caller's own material, in `language` or the one they are studying. Returns its id. */
+export async function addItemWith(ctx: { db: SupabaseClient }, item: NewItem, language?: Lang): Promise<string> {
   const topic = item.topicId ? { existingId: item.topicId } : { newName: item.newTopicName ?? "" };
   const valid = validateItem({ ...item, topic });
-  const { data, error } = await ctx.db.rpc("add_item", { p_item: toDb(valid) });
+  const { data, error } = await ctx.db.rpc("add_item", { p_item: toDb(valid), ...(language && { p_language: language }) });
   if (error) {
     const known = mapError(error.message);
     if (known) throw known;

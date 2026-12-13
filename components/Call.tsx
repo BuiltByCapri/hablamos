@@ -52,6 +52,17 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
   // Replies to a call that has since ended are dropped.
   const live = useRef(0);
   const name = LANGUAGES[lang].name;
+  // Saves go one at a time, so hanging up never overtakes the last thing she said.
+  const saves = useRef<Promise<void>>(Promise.resolve());
+  const region = useRef<HTMLElement>(null);
+  const over = useRef<HTMLHeadingElement>(null);
+
+  // Leaving the page ends the call: a reply still on its way is neither read out nor answered.
+  useEffect(() => () => void live.current++, []);
+  useEffect(() => {
+    if (stage === "talking") region.current?.focus({ preventScroll: true });
+    if (stage === "done") over.current?.focus();
+  }, [stage]);
 
   useEffect(() => {
     const was = localStorage.getItem(`hablamos:level:${lang}`);
@@ -71,6 +82,13 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
   const listenNow = useRef(listen);
   listenNow.current = listen;
 
+  /** Reads a line of the tutor's, then listens if the call is hands free. */
+  function sayLine(text: string, rate?: number) {
+    const call = live.current;
+    mic.cancel();
+    speak(text, { rate, onEnd: () => handsFree && call === live.current && listenNow.current() });
+  }
+
   /** Asks for the tutor's next line. Returns whether it came. */
   async function turn(entries: Entry[]): Promise<boolean> {
     const call = live.current;
@@ -85,7 +103,7 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
       const res = await fetch("/api/talk", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ scene, level, lesson: lesson?.n ?? null, turns }),
+        body: JSON.stringify({ lang, scene, level, lesson: lesson?.n ?? null, turns }),
       });
       if (call !== live.current) return true;
       if (!res.ok) {
@@ -95,10 +113,11 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
       const reply = (await res.json()) as TalkReply;
       if (call !== live.current) return true;
       setLog([...entries, { who: "tutor", reply }]);
-      speak(reply.reply, { onEnd: () => handsFree && call === live.current && listenNow.current() });
+      sayLine(reply.reply);
       return true;
     } catch {
-      if (call === live.current) setError("The line dropped. Check your connection and try that again.");
+      if (call !== live.current) return true;
+      setError("The line dropped. Check your connection and try that again.");
       return false;
     } finally {
       if (call === live.current) setBusy(false);
@@ -106,8 +125,7 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
   }
 
   /** Counts toward her study time. A failure here never interrupts the call. */
-  async function record(spoke: boolean) {
-    if (!spoke) return;
+  async function record() {
     try {
       const spokeIn = async () => {
         if (!studySession.current) {
@@ -136,7 +154,7 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
     const entries: Entry[] = [...before, { who: "me", text: said }];
     setLog(entries);
     setValue("");
-    void record(spoke);
+    if (spoke) saves.current = saves.current.then(record);
     if (!(await turn(entries))) {
       // Put it back where she can send it again.
       setLog(before);
@@ -155,8 +173,8 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
     }
     live.current++;
     callId.current = crypto.randomUUID();
-    studySession.current = null;
     setLog([]);
+    setValue("");
     setSaved("no");
     setStage("talking");
     void turn([]);
@@ -176,7 +194,11 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
         return [{ ...c, keep: true }];
       }),
     );
-    if (studySession.current) void session({ action: "finish", sessionId: studySession.current }).catch(() => {});
+    saves.current = saves.current.then(async () => {
+      const id = studySession.current;
+      studySession.current = null;
+      if (id) await session({ action: "finish", sessionId: id }).catch(() => {});
+    });
     setStage("done");
   }
 
@@ -246,7 +268,7 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
     return (
       <>
         <section className="sheet letter flat" aria-labelledby="over-h">
-          <h2 id="over-h" className="title">
+          <h2 id="over-h" className="title" ref={over} tabIndex={-1}>
             {log.some((e) => e.who === "me") ? "Nice talking" : "Call ended"}
           </h2>
           {kept.length === 0 ? (
@@ -309,28 +331,30 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
   const last = log.at(-1);
   const latest = last?.who === "tutor" ? last.reply : null;
   return (
-    <section aria-label="On a call">
-      <div className="sheet call-log" role="log" aria-live="polite">
-        {log.map((e, n) =>
-          e.who === "me" ? (
-            <p key={n} className="mine" lang={lang}>
-              {e.text}
-            </p>
-          ) : (
-            <div key={n} className="theirs">
-              {e.reply.correction && (
-                <p className="fixed">
-                  <span className="redpen" lang={lang}>
-                    {e.reply.correction.better}
-                  </span>
-                  {e.reply.correction.why && <span className="why">{e.reply.correction.why}</span>}
-                </p>
-              )}
-              <p lang={lang}>{e.reply.reply}</p>
-            </div>
-          ),
-        )}
-        {busy && <p className="waiting">{log.length ? "..." : "Calling..."}</p>}
+    <section aria-label="On a call" ref={region} tabIndex={-1}>
+      <div className="sheet call-log">
+        <div role="log" aria-live="polite" className="call-lines">
+          {log.map((e, n) =>
+            e.who === "me" ? (
+              <p key={n} className="mine" lang={lang}>
+                {e.text}
+              </p>
+            ) : (
+              <div key={n} className="theirs">
+                {e.reply.correction && (
+                  <p className="fixed">
+                    <span className="redpen" lang={lang}>
+                      {e.reply.correction.better}
+                    </span>
+                    {e.reply.correction.why && <span className="why">{e.reply.correction.why}</span>}
+                  </p>
+                )}
+                <p lang={lang}>{e.reply.reply}</p>
+              </div>
+            ),
+          )}
+          {busy && <p className="waiting">{log.length ? "..." : "Calling..."}</p>}
+        </div>
         {mic.listening && (
           <p className="mine live" lang={lang}>
             {mic.heard || "Listening..."}
@@ -344,10 +368,10 @@ export function Call({ lang, accent, lesson }: { lang: Lang; accent: string; les
         )}
         {latest && (
           <div className="call-tools">
-            <button type="button" className="link link-mono" onClick={() => speak(latest.reply)}>
+            <button type="button" className="link link-mono" onClick={() => sayLine(latest.reply)}>
               Again
             </button>
-            <button type="button" className="link link-mono" onClick={() => speak(latest.reply, { rate: SLOW_RATE })}>
+            <button type="button" className="link link-mono" onClick={() => sayLine(latest.reply, SLOW_RATE)}>
               Slower
             </button>
             <button type="button" className="link link-mono" aria-pressed={english} onClick={() => setEnglish((x) => !x)}>

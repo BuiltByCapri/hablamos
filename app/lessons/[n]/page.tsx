@@ -42,7 +42,7 @@ export default async function LessonPage({ params, searchParams }: { params: Par
 
         <section className="sheet ref" aria-labelledby="listen-h">
           <h2 id="listen-h">1. Listen</h2>
-          <p>The hosts explain in English. The conversation itself is in Portuguese, first slowly, then at full speed.</p>
+          <p>The hosts explain in English. The conversation itself is in Portuguese.</p>
           <audio controls preload="none" src={audioPath(lesson.n)} className="player">
             <a href={audioPath(lesson.n)}>Download the recording</a>
           </audio>
