@@ -71,9 +71,9 @@ export default async function HowPage() {
           </>
         )}
 
-        <h2>{lang === "pt" ? "Just talk" : "Call"}</h2>
+        <h2>{lang === "pt" ? "Just talk" : "Tutor"}</h2>
         <p>
-          <Link href="/practice">{lang === "pt" ? "Just talk" : "Call"}</Link> is a spoken conversation with an AI tutor that knows your words. Pick a scene, then
+          <Link href="/practice">{lang === "pt" ? "Just talk" : "Tutor"}</Link> is a spoken conversation with an AI tutor that knows your words. Pick a scene, then
           press Speak and talk. Press it again when you&apos;re done. Tap English if you don&apos;t follow, or Help me if you
           don&apos;t know what to say. Mistakes are corrected in red, and when you hang up you choose which ones become cards.
         </p>

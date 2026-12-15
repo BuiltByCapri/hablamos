@@ -72,7 +72,9 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   for (const i of items) counts.set(i.topic_id, (counts.get(i.topic_id) ?? 0) + 1);
 
   // Portuguese has the tutor's lessons, and the next one is offered first.
-  const today = lang === "pt" ? courseLesson(nextLessonNumber(await readProgress(db, user.id)) ?? 0) : null;
+  // A failed read only hides the card; Letters itself must still open.
+  const progress = lang === "pt" ? await readProgress(db, user.id).catch(() => null) : null;
+  const today = progress ? courseLesson(nextLessonNumber(progress) ?? 0) : null;
 
   const letters = groupLetters(lessons, items);
   const name = profile.display_name?.trim() || null;

@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     } catch {
       return fail(400, "bad_json");
     }
-    const { lesson, turns } = validateLessonInput(body);
+    const { lesson, turns, trimmed } = validateLessonInput(body);
 
     const [profileRes, progress] = await Promise.all([
       db.from("profiles").select("display_name").eq("id", me).single(),
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     const raw = await callClaude<unknown>({
       userId: me,
       system: buildLessonPrompt({ lesson, review, name: profileRes.data?.display_name?.trim() || null }),
-      messages: lessonMessages(turns),
+      messages: lessonMessages(turns, trimmed),
       tool: LESSON_TOOL,
       maxTokens: 1000,
       timeoutMs: 45_000,

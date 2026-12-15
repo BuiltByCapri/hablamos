@@ -25,7 +25,7 @@ export default async function PracticePage({ searchParams }: { searchParams: Sea
             <TutorTabs current="talk" />
           </>
         ) : (
-          <h1 className="title">Call</h1>
+          <h1 className="title">{lesson ? "Call" : "Tutor"}</h1>
         )}
         <Call key={lesson?.n ?? "free"} lang={lang} accent={speech.accent} lesson={lesson ? { n: lesson.n, title: lesson.title } : null} />
         <AppFoot />

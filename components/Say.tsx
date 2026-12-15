@@ -40,6 +40,11 @@ const ENGLISH_RATE = 1;
  * Says things in the student's language, or a mix of English and her language
  * in their own voices. `onEnd` runs once it has finished, not when it was interrupted.
  */
+// One count for the whole page, so any speech stops every other speech in
+// progress, not just its own: tapping a word mid-sentence silences the tutor
+// instead of skipping one of its sentences.
+let speaking = 0;
+
 export function useSpeech(): {
   speak: (text: string, opts?: SpeakOpts) => void;
   speakParts: (parts: SpokenPart[], opts?: SpeakOpts) => void;
@@ -48,10 +53,8 @@ export function useSpeech(): {
   const { accent, voice } = useContext(VoiceContext);
   const voices = useVoices(accent);
   const english = useVoices("en-US");
-  const turn = useRef(0);
-
   const stop = useCallback(() => {
-    turn.current++;
+    speaking++;
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 
@@ -67,7 +70,7 @@ export function useSpeech(): {
       return;
     }
     stop();
-    const mine = turn.current;
+    const mine = speaking;
     const learning = (voice && voices.find((v) => v.name === voice)) || best(voices, accent);
     const explaining = best(english, "en-US");
     // One sentence at a time: Chrome goes quiet partway through a long one.
@@ -79,7 +82,7 @@ export function useSpeech(): {
       ),
     );
     const next = (i: number) => {
-      if (mine !== turn.current) return;
+      if (mine !== speaking) return;
       if (i >= queue.length) {
         opts.onEnd?.();
         return;

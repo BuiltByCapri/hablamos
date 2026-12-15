@@ -182,12 +182,12 @@ export async function keepCorrections(
  * phrases are checked against the lesson and its review, so the browser can't
  * file anything else. Cards that fail to save don't undo the progress.
  */
-export async function finishCourseLesson(n: number, missed: string[]): Promise<{ ok: boolean; added: number; cardsFailed?: boolean }> {
+export async function finishCourseLesson(n: number, missed: string[]): Promise<{ ok: boolean; added: number; missed: string[]; cardsFailed?: boolean }> {
   const { user } = await requireUser(`/learn/${n}`);
   const db = getServerClient();
   try {
     const input = finishInput(n, missed, reviewFor(await readProgress(db, user.id), n));
-    if (!input) return { ok: false, added: 0 };
+    if (!input) return { ok: false, added: 0, missed: [] };
     const { error } = await db.rpc("finish_course_lesson", { p_language: "pt", p_lesson: input.lesson.n, p_missed: input.missed });
     if (error) throw new Error(error.message);
     let added = 0;
@@ -203,12 +203,12 @@ export async function finishCourseLesson(n: number, missed: string[]): Promise<{
       if (set) added = await addSetsWith({ db }, "pt", [set]);
     } catch (e) {
       console.error("course cards failed", e);
-      return { ok: true, added: 0, cardsFailed: true };
+      return { ok: true, added: 0, missed: input.missed, cardsFailed: true };
     }
-    return { ok: true, added };
+    return { ok: true, added, missed: input.missed };
   } catch (e) {
     console.error("finishing a course lesson failed", e);
-    return { ok: false, added: 0 };
+    return { ok: false, added: 0, missed: [] };
   }
 }
 

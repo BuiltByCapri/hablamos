@@ -115,10 +115,10 @@ export const COURSE: CourseLesson[] = [
       ["Pode abrir o porta-malas?", "Can you open the trunk?"],
       ["Eu vou pra Avenida Paulista.", "I'm going to Avenida Paulista."],
       ["Pode me deixar aqui.", "You can drop me here."],
-      ["Aqui está ótimo.", "Here is great."],
+      ["Aqui tá ótimo.", "Here is great."],
       ["Obrigada, boa noite!", "Thanks, good night!"],
     ],
-    note: "Check the driver's name before you get in. Eu vou pra is the everyday way to say I'm going to.",
+    note: "Check the plate, a placa, and the driver's name before you get in. Eu vou pra is the everyday way to say I'm going to.",
   },
   {
     n: 8,
@@ -132,13 +132,14 @@ export const COURSE: CourseLesson[] = [
       ["Qual é a próxima estação?", "What's the next station?"],
       ["Eu desço aqui.", "I get off here."],
     ],
-    note: "Onde fica asks where something is that doesn't move, like a station or a shop. Baldeação is São Paulo's word for changing lines.",
+    note: "Onde fica asks where something is that doesn't move, like a station or a shop. Baldeação is the word for changing lines.",
   },
   {
     n: 9,
     title: "Directions",
     goal: "Ask the way and follow the answer.",
     phrases: [
+      ["Com licença, como eu chego no metrô?", "Excuse me, how do I get to the metro?"],
       ["É longe?", "Is it far?"],
       ["É perto daqui.", "It's close to here."],
       ["Vira à direita.", "Turn right."],
@@ -160,14 +161,14 @@ export const COURSE: CourseLesson[] = [
       ["Cadê o porteiro?", "Where's the doorman?"],
       ["Tem toalha?", "Are there towels?"],
     ],
-    note: "Put não before the verb to say no: funciona, it works, não funciona, it doesn't. Tem means there is, and asks is there. Cadê is the everyday way to ask where something is.",
+    note: "Put não before the verb to say no: funciona, it works, não funciona, it doesn't.",
   },
   {
     n: 11,
     title: "Shopping",
     goal: "Browse, try things on and buy.",
     phrases: [
-      ["Só estou olhando, obrigada.", "Just looking, thanks."],
+      ["Só tô dando uma olhada, obrigada.", "Just looking, thanks."],
       ["Tem em outro tamanho?", "Do you have it in another size?"],
       ["Posso experimentar?", "Can I try it on?"],
       ["Onde é o provador?", "Where's the fitting room?"],
@@ -196,7 +197,7 @@ export const COURSE: CourseLesson[] = [
     goal: "Chat with someone new and swap numbers.",
     phrases: [
       ["Você é daqui?", "Are you from here?"],
-      ["O que você faz?", "What do you do?"],
+      ["Você trabalha com o quê?", "What do you do for work?"],
       ["Eu trabalho com tecnologia.", "I work in tech."],
       ["A gente podia tomar um café.", "We could get a coffee."],
       ["Me passa seu WhatsApp?", "Can I get your WhatsApp?"],
@@ -216,7 +217,7 @@ export const COURSE: CourseLesson[] = [
       ["Onde é a balada?", "Where's the club?"],
       ["Estou cansada, vou embora.", "I'm tired, I'm heading home."],
     ],
-    note: "Legal means cool, not legal. Ir embora means to leave for good, so vou embora is how you say you're off.",
+    note: "Legal means cool, not legal. Ir embora means to leave or head off, so vou embora is how you say you're going.",
   },
   {
     n: 15,
@@ -230,7 +231,7 @@ export const COURSE: CourseLesson[] = [
       ["Preciso de um remédio pra dor de cabeça.", "I need something for a headache."],
       ["Onde é o banheiro?", "Where's the bathroom?"],
     ],
-    note: "Hunger, thirst and cold are things you are with: estou com fome, I'm with hunger. Preciso de, I need, always takes de.",
+    note: "Hunger, thirst and cold are things you are with: estou com fome, I'm with hunger. Preciso, I need, takes de before a thing: preciso de um remédio. Before a verb it doesn't: preciso ir.",
   },
   {
     n: 16,
@@ -238,7 +239,7 @@ export const COURSE: CourseLesson[] = [
     goal: "Tell someone what you did yesterday and how it was.",
     phrases: [
       ["Eu cheguei ontem.", "I arrived yesterday."],
-      ["Eu fui à praia.", "I went to the beach."],
+      ["Eu fui pra praia.", "I went to the beach."],
       ["Eu comi muito bem.", "I ate really well."],
       ["Eu gostei muito.", "I liked it a lot."],
       ["Foi incrível!", "It was amazing!"],

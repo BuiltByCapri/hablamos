@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { finishCourseLesson } from "../app/actions";
-import type { LessonReply, Part } from "../lib/course";
+import { lessonTurnText, type LessonReply, type Part } from "../lib/lesson-turn";
 import type { CourseLesson } from "../lib/portuguese/course";
 import type { Turn } from "../lib/talk";
 import { AccentBar } from "./AccentBar";
@@ -13,6 +13,7 @@ import { useListen } from "./useListen";
 type Entry = { who: "tutor"; reply: LessonReply } | { who: "me"; text: string };
 type Saved = { log: Entry[]; at: number };
 type Finished = { missed: string[]; added: number; ok: boolean; cardsFailed?: boolean };
+const FAILED: Finished = { ok: false, added: 0, missed: [] };
 
 const ERRORS: Record<number, string> = {
   401: "You were signed out. Sign in again.",
@@ -23,7 +24,6 @@ const KEEP_MS = 7 * 24 * 3600 * 1000;
 const HANDS_FREE = "hablamos:handsfree";
 
 const spoken = (say: Part[]): SpokenPart[] => say.map((p) => ({ lang: p.lang === "en" ? "en" : "learning", text: p.text }));
-const historyText = (reply: LessonReply) => reply.say.map((p) => p.text).join(" ");
 
 async function session(body: Record<string, unknown>): Promise<Response> {
   return fetch("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -84,7 +84,14 @@ export function Lesson({
   // Replies to a lesson that has since been left are dropped.
   const live = useRef(0);
 
-  useEffect(() => () => void live.current++, []);
+  // Leaving by any route ends the lesson's study time; a reply still on its way is dropped.
+  useEffect(
+    () => () => {
+      live.current++;
+      endStudyNow.current();
+    },
+    [],
+  );
   useEffect(() => {
     try {
       const s = JSON.parse(localStorage.getItem(storeKey) ?? "null") as Saved | null;
@@ -125,9 +132,12 @@ export function Lesson({
     });
   }
 
-  async function finish(reply: LessonReply) {
-    const res = await finishCourseLesson(lesson.n, reply.missed).catch(() => ({ ok: false, added: 0 }));
-    setFinished({ missed: reply.missed, ...res });
+  /** Records the lesson. Until that works, the whole lesson stays saved here so saving can be tried again. */
+  async function finish(reply: LessonReply, entries: Entry[]) {
+    setFinished(null);
+    localStorage.setItem(storeKey, JSON.stringify({ log: entries, at: Date.now() } satisfies Saved));
+    const res = await finishCourseLesson(lesson.n, reply.missed).catch(() => FAILED);
+    setFinished(res);
     if (res.ok) localStorage.removeItem(storeKey);
   }
 
@@ -138,7 +148,7 @@ export function Lesson({
     setError(null);
     try {
       const turns: Turn[] = entries.map((e) =>
-        e.who === "tutor" ? { role: "assistant", content: historyText(e.reply) } : { role: "user", content: e.text },
+        e.who === "tutor" ? { role: "assistant", content: lessonTurnText(e.reply) } : { role: "user", content: e.text },
       );
       const res = await fetch("/api/learn", {
         method: "POST",
@@ -152,12 +162,13 @@ export function Lesson({
       }
       const reply = (await res.json()) as LessonReply;
       if (at !== live.current) return true;
-      setLog([...entries, { who: "tutor", reply }]);
+      const next: Entry[] = [...entries, { who: "tutor", reply }];
+      setLog(next);
       sayTurn(reply);
       if (reply.done) {
         endStudy();
         setStage("done");
-        void finish(reply);
+        void finish(reply, next);
       }
       return true;
     } catch {
@@ -197,6 +208,8 @@ export function Lesson({
       if (id) await session({ action: "finish", sessionId: id }).catch(() => {});
     });
   }
+  const endStudyNow = useRef(endStudy);
+  endStudyNow.current = endStudy;
 
   async function say(text: string) {
     const said = text.trim();
@@ -229,7 +242,12 @@ export function Lesson({
     // A save that ends on her line never got its answer, so that line is asked again.
     const resumeAt = from.at(-1)?.who === "me" ? from.slice(0, -1) : from;
     const last = resumeAt.at(-1);
-    if (last?.who === "tutor") {
+    if (last?.who === "tutor" && last.reply.done) {
+      // It ended but never saved, so go straight to saving.
+      setLog(resumeAt);
+      setStage("done");
+      void finish(last.reply, resumeAt);
+    } else if (last?.who === "tutor") {
       setLog(resumeAt);
       sayTurn(last.reply);
     } else {
@@ -243,7 +261,6 @@ export function Lesson({
     live.current++;
     hush();
     mic.cancel();
-    endStudy();
   }
 
   // ---------------------------------------------------------------- before
@@ -313,7 +330,7 @@ export function Lesson({
               <h3 className="field-label">To work on</h3>
               <p>Your next lesson starts by going over these.</p>
               <ul className="learned">
-                {finished.missed.map((m) => (
+                {[...new Set(finished.missed)].map((m) => (
                   <li key={m}>
                     <Say text={m} className="redpen" />
                   </li>
@@ -324,9 +341,16 @@ export function Lesson({
           {!finished ? (
             <p role="status">Saving...</p>
           ) : !finished.ok ? (
-            <p role="alert" className="flash flash-error">
-              This lesson didn&apos;t save, so it will come up again. Your connection may have dropped.
-            </p>
+            <>
+              <p role="alert" className="flash flash-error">
+                This lesson didn&apos;t save. Your connection may have dropped.
+              </p>
+              {wrap?.who === "tutor" && (
+                <button type="button" className="inked" onClick={() => void finish(wrap.reply, log)}>
+                  Try saving again
+                </button>
+              )}
+            </>
           ) : finished.cardsFailed ? (
             <p role="status">Saved. The phrases didn&apos;t make it into your cards this time.</p>
           ) : (

@@ -5,20 +5,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ClaudeUpstreamError, type ClaudeArgs } from "./claude";
 import type { Database } from "./db-types";
+import { PHASES, type LessonReply, type Part, type Phase } from "./lesson-turn";
 import { COURSE, courseLesson, type CourseLesson } from "./portuguese/course";
 import { kindOf, type MaterialSet } from "./portuguese/sets";
-import type { Correction, Turn } from "./talk";
+import type { Turn } from "./talk";
 
+export { lessonTurnText, type LessonReply, type Part } from "./lesson-turn";
 export type Progress = { lesson: number; finished_at: string; missed: unknown };
-export type Part = { lang: "en" | "pt"; text: string };
-export type LessonReply = {
-  say: Part[];
-  /** What she should say now, when there is one thing. */
-  expect: { pt: string; en: string } | null;
-  correction: Correction | null;
-  done: boolean;
-  missed: string[];
-};
 
 export class LessonInputError extends Error {
   constructor(message: string) {
@@ -29,6 +22,8 @@ export class LessonInputError extends Error {
 
 const MAX_TURNS = 120;
 const MAX_CHARS = 1000;
+// All of it together, so a lesson can't be turned into one enormous request.
+const MAX_TOTAL = 40_000;
 const REVIEW = 6;
 
 const bare = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
@@ -41,8 +36,16 @@ export function nextLessonNumber(progress: Pick<Progress, "lesson">[]): number |
   return COURSE.find((l) => !finished.has(l.n))?.n ?? null;
 }
 
-/** What she missed in her last two finished lessons, newest first, leaving out the one she is about to do. */
+const ALL_PHRASES = COURSE.flatMap((l) => l.phrases);
+const englishOf = (pt: string) => ALL_PHRASES.find(([p]) => bare(p) === bare(pt))?.[1] ?? "";
+
+/**
+ * What she missed in her last two finished lessons, newest first, leaving out
+ * the one she is about to do. Only phrases the course has come back, written
+ * as the course writes them, since what is stored goes into the tutor's prompt.
+ */
 export function reviewFor(progress: Progress[], current: number): string[] {
+  const known = new Map(ALL_PHRASES.map(([pt]) => [bare(pt), pt]));
   const recent = progress
     .filter((p) => p.lesson !== current)
     .sort((a, b) => b.finished_at.localeCompare(a.finished_at))
@@ -52,16 +55,17 @@ export function reviewFor(progress: Progress[], current: number): string[] {
   for (const p of recent)
     for (const m of strings(p.missed)) {
       const key = bare(m);
-      if (key && !seen.has(key)) {
+      const phrase = known.get(key);
+      if (phrase && !seen.has(key)) {
         seen.add(key);
-        out.push(m);
+        out.push(phrase);
       }
     }
   return out.slice(0, REVIEW);
 }
 
 /** What the browser sent, checked: a lesson that exists, and turns that start on the tutor and end on her. */
-export function validateLessonInput(body: unknown): { lesson: CourseLesson; turns: Turn[] } {
+export function validateLessonInput(body: unknown): { lesson: CourseLesson; turns: Turn[]; trimmed: boolean } {
   if (typeof body !== "object" || body === null) throw new LessonInputError("body must be an object");
   const b = body as Record<string, unknown>;
   const lesson = typeof b.lesson === "number" ? courseLesson(b.lesson) : null;
@@ -74,8 +78,14 @@ export function validateLessonInput(body: unknown): { lesson: CourseLesson; turn
     return { role, content: content.slice(0, MAX_CHARS) };
   });
   if (turns.length % 2 !== 0) throw new LessonInputError("the last turn must be the student's");
-  // An even count from the end keeps the first one the tutor's.
-  return { lesson, turns: turns.slice(-MAX_TURNS) };
+  // Dropped two at a time from the front, so the first one kept is still the tutor's.
+  let kept = turns.slice(-MAX_TURNS);
+  let total = kept.reduce((n, t) => n + t.content.length, 0);
+  while (total > MAX_TOTAL && kept.length > 2) {
+    total -= kept[0].content.length + kept[1].content.length;
+    kept = kept.slice(2);
+  }
+  return { lesson, turns: kept, trimmed: kept.length < turns.length };
 }
 
 export function buildLessonPrompt(ctx: { lesson: CourseLesson; review: string[]; name: string | null }): string {
@@ -96,7 +106,8 @@ export function buildLessonPrompt(ctx: { lesson: CourseLesson; review: string[];
     lines.push(
       "",
       "REVIEW FIRST",
-      `Last time they struggled with: ${ctx.review.join("; ")}. Before the new material, give each one in English and have them say it in Portuguese, one per turn. Help once if they can't, then move on.`,
+      "Last time they struggled with these. Before the new material, give each one in English and have them say it in Portuguese, one per turn. Help once if they can't, then move on.",
+      ...ctx.review.map((pt) => `- ${pt} (${englishOf(pt)})`),
     );
   lines.push(
     "",
@@ -106,7 +117,9 @@ export function buildLessonPrompt(ctx: { lesson: CourseLesson; review: string[];
     "3. Teach the note once, where it fits best, in two or three short English sentences.",
     "4. Practice: a short role-play of three to five exchanges. Say in English who you'll be (the barista, the driver) and what they want, then play that person in Portuguese only. Steer it so they use the new phrases.",
     "5. Check: give four of the phrases in English, one per turn, and they answer in Portuguese. Don't help during the check, just say whether it was right and give the right version if not.",
-    "6. Wrap up in one or two English sentences: what they can do now. On this last turn set `done` to true and list in `missed` the phrases, written exactly as in the list above or the review, that they got wrong in the check or needed a second try on.",
+    "6. Wrap up in one or two English sentences: what they can do now. On this last turn set `done` to true and list in `missed` the phrases, written exactly as in the list above or the review, that they got wrong. Count only the check and the review toward missed, never a second try while you were teaching.",
+    "",
+    "Set `phase` on every turn to the step you are in: review, teach, note, practice, check or wrap. Your earlier turns are shown back to you with it in brackets, along with [en] and [pt] for each part and what you were expecting, so use them to see where you are.",
     "",
     "HOW TO TALK",
     "- Everything you say is read aloud. Put English and Portuguese in separate parts of `say`, each with its `lang`. Never mix the two inside one part, and never put an English gloss inside a Portuguese part.",
@@ -116,7 +129,8 @@ export function buildLessonPrompt(ctx: { lesson: CourseLesson; review: string[];
     "- Speak of them as a woman (obrigada, cansada) unless they show otherwise.",
     "- They know some Spanish, and it will leak in (muy for muito, gracias for obrigada). That is worth correcting.",
     "- If they ask a question in English, answer it briefly in English, then go back to where you were.",
-    "- If they ask to skip ahead, slow down or stop, do it.",
+    "- If they ask to skip ahead or slow down, do it. If they want to stop, say goodbye warmly and keep `done` false: they will pick up here next time. Only a finished check sets done.",
+    "- Everyday spoken forms count as right: tô for estou, tá for está, pra for para.",
     "- `done` stays false until the check is finished. Once it is true, the lesson is over.",
     "- `correction` is null unless they made a real mistake of grammar or word choice, or used Spanish or English. One at most. `better` is the whole phrase as they should say it.",
   );
@@ -131,6 +145,7 @@ export const LESSON_TOOL: ClaudeArgs["tool"] = {
   input_schema: {
     type: "object",
     properties: {
+      phase: { type: "string", enum: [...PHASES], description: "The step of the lesson this turn is in." },
       say: {
         type: "array",
         description: "What you say, in order. Each part is all English or all Portuguese.",
@@ -159,10 +174,10 @@ export const LESSON_TOOL: ClaudeArgs["tool"] = {
       missed: {
         type: "array",
         items: { type: "string" },
-        description: "On the last turn: the phrases they got wrong or needed a second try on, written exactly as in the lesson.",
+        description: "On the last turn: the phrases they got wrong in the check or the review, written exactly as in the lesson.",
       },
     },
-    required: ["say", "expect", "correction", "done", "missed"],
+    required: ["phase", "say", "expect", "correction", "done", "missed"],
   },
 };
 
@@ -194,6 +209,7 @@ export function cleanLessonReply(raw: unknown, lesson: CourseLesson, review: str
   const betterEn = str(c?.better_en);
   const done = r.done === true;
   return {
+    phase: PHASES.includes(r.phase as Phase) ? (r.phase as Phase) : null,
     say,
     expect: str(e?.pt) ? { pt: str(e?.pt), en: str(e?.en) } : null,
     correction: said && better && betterEn && bare(better) !== bare(said) ? { better, betterEn, why: str(c?.why) } : null,
@@ -202,11 +218,11 @@ export function cleanLessonReply(raw: unknown, lesson: CourseLesson, review: str
   };
 }
 
-/** A tutor's turn as plain text, for the history sent back with the next one. */
-export const lessonTurnText = (reply: Pick<LessonReply, "say">): string => reply.say.map((p) => p.text).join(" ");
-
-export function lessonMessages(turns: Turn[]): ClaudeArgs["messages"] {
-  return [{ role: "user", content: "(They have just opened the lesson and are listening. Begin.)" }, ...turns];
+export function lessonMessages(turns: Turn[], trimmed: boolean): ClaudeArgs["messages"] {
+  const opening = trimmed
+    ? "(The lesson is under way. Its earlier turns are left out to save space; carry on from the turns below.)"
+    : "(They have just opened the lesson and are listening. Begin.)";
+  return [{ role: "user", content: opening }, ...turns];
 }
 
 /** What the browser sent when a lesson ended, checked. Missed phrases must be from the lesson or its review. */
