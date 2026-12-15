@@ -1,9 +1,11 @@
 // Choosing among the voices a browser offers, and cutting text into pieces it
 // can say.
 
-const GOOD_VOICE = /(paulina|m[oó]nica|jorge|juan|marisol|google espa[nñ]ol|luciana|fernanda|felipe|francisca|google portugu[eê]s)/i;
-// Apple ships these in every language. They are jokes, not voices to learn from.
-const NOVELTY = /^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+const GOOD_VOICE = /(paulina|m[oó]nica|jorge|juan|marisol|google espa[nñ]ol|luciana|fernanda|felipe|francisca|google portugu[eê]s|samantha|\bava\b|allison|google us english)/i;
+// Apple ships these in every language, and the old robotic ones in English.
+// They are jokes, not voices to learn from.
+const NOVELTY =
+  /^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|fred|albert|junior|ralph|kathy|bahh|bells|boing|bubbles|cellos|trinoids|whisper|wobble|zarvox|bad news|good news|jester|organ|superstar)\b/i;
 
 type VoiceLike = { name: string; lang: string };
 const tag = (v: VoiceLike) => v.lang.replace("_", "-").toLowerCase();

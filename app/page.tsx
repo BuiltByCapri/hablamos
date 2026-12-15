@@ -3,6 +3,8 @@ import { getServerClient, requireUser } from "../lib/supabase/server";
 import { newItems } from "../lib/material";
 import { asLang, LANGUAGES } from "../lib/language";
 import { describeKinds, groupLetters, letterName, shortDay, type Letter as LetterData } from "../lib/letters";
+import { nextLessonNumber, readProgress } from "../lib/course";
+import { courseLesson } from "../lib/portuguese/course";
 import { setLanguageForm } from "./actions";
 import { Flash } from "../components/Flash";
 import { AppFoot, AppNav } from "../components/AppNav";
@@ -69,6 +71,9 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
   const counts = new Map<string, number>();
   for (const i of items) counts.set(i.topic_id, (counts.get(i.topic_id) ?? 0) + 1);
 
+  // Portuguese has the tutor's lessons, and the next one is offered first.
+  const today = lang === "pt" ? courseLesson(nextLessonNumber(await readProgress(db, user.id)) ?? 0) : null;
+
   const letters = groupLetters(lessons, items);
   const name = profile.display_name?.trim() || null;
 
@@ -114,6 +119,16 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
             Switch to {LANGUAGES[asLang(waiting.language)].name}
           </button>
         </form>
+      )}
+
+      {today && (
+        <Link href={`/learn/${today.n}`} className="sheet today">
+          <span className="from">Today&apos;s lesson with your tutor</span>
+          <span className="today-title">
+            {today.n}. {today.title}
+          </span>
+          <span className="today-go">Start</span>
+        </Link>
       )}
 
       {open ? (

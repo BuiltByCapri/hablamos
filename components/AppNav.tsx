@@ -4,21 +4,28 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "../app/actions";
 
-// The pages that sit under Practice in the bar.
+// The pages that sit under Practice, and under Tutor, in the bar.
 const PRACTICE = ["/flashcards", "/quiz", "/lessons"];
+const TUTOR = ["/learn", "/practice"];
 
 const under = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 const isCurrent = (path: string, href: string) =>
-  href === "/" ? path === "/" : href === "/flashcards" ? PRACTICE.some((p) => under(path, p)) : under(path, href);
+  href === "/"
+    ? path === "/"
+    : href === "/flashcards"
+      ? PRACTICE.some((p) => under(path, p))
+      : href === "/learn"
+        ? TUTOR.some((p) => under(path, p))
+        : under(path, href);
 
-/** The bar on every signed-in page: the wordmark, then Letters, Practice, Add, Call and Notes, and Students for a tutor. */
+/** The bar on every signed-in page: the wordmark, then Letters, Practice, Add, Tutor and Notes, and Students for a tutor. */
 export function AppNav({ tutor }: { tutor: boolean }) {
   const path = usePathname();
   const links: [string, string][] = [
     ["/", "Letters"],
     ["/flashcards", "Practice"],
     ["/add", "Add"],
-    ["/practice", "Call"],
+    ["/learn", "Tutor"],
     ["/notes", "Notes"],
   ];
   if (tutor) links.push(["/tutor", "Students"]);

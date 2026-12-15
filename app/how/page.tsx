@@ -59,9 +59,21 @@ export default async function HowPage() {
           </>
         )}
 
-        <h2>Call</h2>
+        {lang === "pt" && (
+          <>
+            <h2>Lessons</h2>
+            <p>
+              <Link href="/learn">Tutor</Link> gives you a short spoken lesson each day, in the order you&apos;ll need things in São
+              Paulo. Your tutor explains in English and says the Portuguese, you repeat it, then you try it in a little scene. At
+              the end it checks you. Anything you got wrong comes back at the start of the next lesson, and the phrases go into
+              your cards. Leave halfway and it picks up where you stopped.
+            </p>
+          </>
+        )}
+
+        <h2>{lang === "pt" ? "Just talk" : "Call"}</h2>
         <p>
-          <Link href="/practice">Call</Link> is a spoken conversation with an AI tutor that knows your words. Pick a scene, then
+          <Link href="/practice">{lang === "pt" ? "Just talk" : "Call"}</Link> is a spoken conversation with an AI tutor that knows your words. Pick a scene, then
           press Speak and talk. Press it again when you&apos;re done. Tap English if you don&apos;t follow, or Help me if you
           don&apos;t know what to say. Mistakes are corrected in red, and when you hang up you choose which ones become cards.
         </p>

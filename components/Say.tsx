@@ -30,10 +30,24 @@ function useVoices(accent: string): SpeechSynthesisVoice[] {
 export const NORMAL_RATE = 0.85;
 export const SLOW_RATE = 0.6;
 
-/** Says things in the student's language. `onEnd` runs once it has finished, not when it was interrupted. */
-export function useSpeech(): { speak: (text: string, opts?: { rate?: number; onEnd?: () => void }) => void; stop: () => void } {
+type SpeakOpts = { rate?: number; onEnd?: () => void };
+/** A stretch of speech in one language: the one being learned, or English to explain it. */
+export type SpokenPart = { lang: "en" | "learning"; text: string };
+// English explanations are read at an ordinary pace; only the new language is slowed down.
+const ENGLISH_RATE = 1;
+
+/**
+ * Says things in the student's language, or a mix of English and her language
+ * in their own voices. `onEnd` runs once it has finished, not when it was interrupted.
+ */
+export function useSpeech(): {
+  speak: (text: string, opts?: SpeakOpts) => void;
+  speakParts: (parts: SpokenPart[], opts?: SpeakOpts) => void;
+  stop: () => void;
+} {
   const { accent, voice } = useContext(VoiceContext);
   const voices = useVoices(accent);
+  const english = useVoices("en-US");
   const turn = useRef(0);
 
   const stop = useCallback(() => {
@@ -44,28 +58,37 @@ export function useSpeech(): { speak: (text: string, opts?: { rate?: number; onE
   // Leaving the page stops it mid-sentence.
   useEffect(() => stop, [stop]);
 
-  function speak(text: string, opts: { rate?: number; onEnd?: () => void } = {}) {
-    if (!text || typeof window === "undefined") return;
+  const best = (list: SpeechSynthesisVoice[], tag: string) => [...list].sort((a, b) => rankVoice(b, tag) - rankVoice(a, tag))[0] ?? null;
+
+  function speakParts(parts: SpokenPart[], opts: SpeakOpts = {}) {
+    if (typeof window === "undefined") return;
     if (!("speechSynthesis" in window)) {
       opts.onEnd?.();
       return;
     }
     stop();
     const mine = turn.current;
-    const chosen =
-      (voice && voices.find((v) => v.name === voice)) || [...voices].sort((a, b) => rankVoice(b, accent) - rankVoice(a, accent))[0] || null;
+    const learning = (voice && voices.find((v) => v.name === voice)) || best(voices, accent);
+    const explaining = best(english, "en-US");
     // One sentence at a time: Chrome goes quiet partway through a long one.
-    const parts = sentences(text);
+    const queue = parts.flatMap((p) =>
+      sentences(p.text).map((text) =>
+        p.lang === "en"
+          ? { text, voice: explaining, lang: explaining?.lang ?? "en-US", rate: ENGLISH_RATE }
+          : { text, voice: learning, lang: learning?.lang ?? accent, rate: opts.rate ?? NORMAL_RATE },
+      ),
+    );
     const next = (i: number) => {
       if (mine !== turn.current) return;
-      if (i >= parts.length) {
+      if (i >= queue.length) {
         opts.onEnd?.();
         return;
       }
-      const utter = new SpeechSynthesisUtterance(parts[i]);
-      if (chosen) utter.voice = chosen;
-      utter.lang = chosen ? chosen.lang : accent;
-      utter.rate = opts.rate ?? NORMAL_RATE;
+      const q = queue[i];
+      const utter = new SpeechSynthesisUtterance(q.text);
+      if (q.voice) utter.voice = q.voice;
+      utter.lang = q.lang;
+      utter.rate = q.rate;
       let done = false;
       const after = () => {
         if (done) return;
@@ -79,7 +102,11 @@ export function useSpeech(): { speak: (text: string, opts?: { rate?: number; onE
     next(0);
   }
 
-  return { speak, stop };
+  function speak(text: string, opts: SpeakOpts = {}) {
+    if (text) speakParts([{ lang: "learning", text }], opts);
+  }
+
+  return { speak, speakParts, stop };
 }
 
 /**

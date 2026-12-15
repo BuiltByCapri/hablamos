@@ -4,6 +4,7 @@ import { lessonByNumber } from "../../lib/portuguese/lessons";
 import { AppFoot, AppNav } from "../../components/AppNav";
 import { Call } from "../../components/Call";
 import { VoiceProvider } from "../../components/Say";
+import { TutorTabs } from "../../components/TutorTabs";
 
 type Search = Promise<{ lesson?: string }>;
 
@@ -18,7 +19,14 @@ export default async function PracticePage({ searchParams }: { searchParams: Sea
     <VoiceProvider {...speech}>
       <main className="page">
         <AppNav tutor={profile.is_tutor} />
-        <h1 className="title">Call</h1>
+        {lang === "pt" && !lesson ? (
+          <>
+            <h1 className="sr-only">Just talk</h1>
+            <TutorTabs current="talk" />
+          </>
+        ) : (
+          <h1 className="title">Call</h1>
+        )}
         <Call key={lesson?.n ?? "free"} lang={lang} accent={speech.accent} lesson={lesson ? { n: lesson.n, title: lesson.title } : null} />
         <AppFoot />
       </main>

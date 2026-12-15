@@ -22,6 +22,7 @@ import { addItemWith, type NewItem } from "../lib/publish";
 import { lessonByNumber, lessonSet } from "../lib/portuguese/lessons";
 import { starterSets } from "../lib/portuguese/sets";
 import { addSetsWith, callSet } from "../lib/sets";
+import { courseSet, finishInput, readProgress, reviewFor } from "../lib/course";
 import { SCENES } from "../lib/scenes";
 import type { Correction } from "../lib/talk";
 import {
@@ -173,6 +174,41 @@ export async function keepCorrections(
   } catch (e) {
     console.error("keeping corrections failed", e);
     return { ok: false };
+  }
+}
+
+/**
+ * Records a finished tutor lesson and puts its phrases in her cards. The missed
+ * phrases are checked against the lesson and its review, so the browser can't
+ * file anything else. Cards that fail to save don't undo the progress.
+ */
+export async function finishCourseLesson(n: number, missed: string[]): Promise<{ ok: boolean; added: number; cardsFailed?: boolean }> {
+  const { user } = await requireUser(`/learn/${n}`);
+  const db = getServerClient();
+  try {
+    const input = finishInput(n, missed, reviewFor(await readProgress(db, user.id), n));
+    if (!input) return { ok: false, added: 0 };
+    const { error } = await db.rpc("finish_course_lesson", { p_language: "pt", p_lesson: input.lesson.n, p_missed: input.missed });
+    if (error) throw new Error(error.message);
+    let added = 0;
+    try {
+      const { data: items, error: itemsError } = await db
+        .from("items")
+        .select("text")
+        .eq("student_id", user.id)
+        .eq("language", "pt")
+        .is("deleted_at", null);
+      if (itemsError) throw new Error(itemsError.message);
+      const set = courseSet(input.lesson, (items ?? []).map((i) => i.text));
+      if (set) added = await addSetsWith({ db }, "pt", [set]);
+    } catch (e) {
+      console.error("course cards failed", e);
+      return { ok: true, added: 0, cardsFailed: true };
+    }
+    return { ok: true, added };
+  } catch (e) {
+    console.error("finishing a course lesson failed", e);
+    return { ok: false, added: 0 };
   }
 }
 

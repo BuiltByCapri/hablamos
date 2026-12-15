@@ -2116,3 +2116,86 @@ details > summary::-webkit-details-marker {
 .quiz > .accents {
   margin-inline: 14px;
 }
+
+/* ---------------------------------------------------------------- tutor lessons */
+
+/* Today's lesson on Letters: a slip on top of the pile. */
+.today {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 2px 14px;
+  margin-bottom: 18px;
+  padding: 14px var(--gutter) 16px;
+  color: var(--ink);
+  text-decoration: none;
+  transform: rotate(0.3deg);
+}
+
+.today .from {
+  grid-column: 1 / -1;
+  padding-right: 0;
+}
+
+.today-title {
+  font: 600 22px/1.2 var(--serif);
+}
+
+.today-go {
+  font: 500 26px/1 var(--hand);
+  color: var(--blue);
+}
+
+.today:hover .today-go {
+  text-decoration: underline;
+}
+
+/* What the tutor says: English as written, Portuguese set in ink so it stands out. */
+.call-log .theirs > p.teach,
+.letter p.teach {
+  margin: 10px 0 0;
+  font: 400 19px/1.5 var(--serif);
+}
+
+.teach strong {
+  font-weight: 650;
+  color: var(--blue);
+}
+
+/* What she should say now, under the tutor's turn. */
+.expect {
+  margin-top: 14px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--rule);
+}
+
+.expect .say {
+  font-size: 22px;
+}
+
+.expect .en,
+.learned .en {
+  display: block;
+  font: italic 400 15px/1.4 var(--serif);
+  color: var(--muted);
+}
+
+.learned {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+
+.learned li {
+  padding: 2px 0 6px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.learned .say.redpen {
+  font: 700 22px/1.3 var(--hand);
+  color: var(--red);
+}
+
+.lesson-intro .check {
+  margin-top: 6px;
+}

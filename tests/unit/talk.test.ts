@@ -124,6 +124,12 @@ describe("voices", () => {
   it("prefers a real voice to a novelty one", () => {
     expect(rankVoice(v("Luciana", "pt-BR"), "pt-BR")).toBeGreaterThan(rankVoice(v("Eddy (Portuguese)", "pt-BR"), "pt-BR"));
   });
+  it("explains in a good American English voice, not a novelty one", () => {
+    expect(voicesFor([v("Daniel", "en-GB"), v("Samantha", "en-US"), v("Luciana", "pt-BR")], "en-US")).toHaveLength(2);
+    expect(rankVoice(v("Samantha", "en-US"), "en-US")).toBeGreaterThan(rankVoice(v("Fred", "en-US"), "en-US"));
+    expect(rankVoice(v("Samantha", "en-US"), "en-US")).toBeGreaterThan(rankVoice(v("Daniel", "en-GB"), "en-US"));
+    expect(rankVoice(v("Fred", "en-US"), "en-US")).toBeLessThan(rankVoice(v("Karen", "en-AU"), "en-US"));
+  });
   it("splits sentences without breaking prices", () => {
     expect(sentences("Oi! Tudo bem? São 1.500 reais.")).toEqual(["Oi!", "Tudo bem?", "São 1.500 reais."]);
     expect(sentences("«Oi» 😊")).toEqual(["Oi"]);
