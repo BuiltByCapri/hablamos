@@ -710,6 +710,7 @@ export type Database = {
       add_item: { Args: { p_item: Json; p_language?: string }; Returns: string };
       finish_course_lesson: { Args: { p_language: string; p_lesson: number; p_missed: Json }; Returns: undefined };
       increment_claude_usage: { Args: { p_user: string; p_day: string }; Returns: number };
+      add_voice_chars: { Args: { p_user: string; p_day: string; p_chars: number }; Returns: number };
       is_linked_tutor: { Args: { student: string }; Returns: boolean };
       merge_topics: { Args: { p_from: string; p_into: string }; Returns: undefined };
       remove_item: { Args: { p_item: string }; Returns: undefined };

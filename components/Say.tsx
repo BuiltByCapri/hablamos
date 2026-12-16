@@ -54,6 +54,8 @@ let player: HTMLAudioElement | null = null;
 // Set once the server says no cloud voice is configured, so later sentences
 // go straight to the device voice instead of asking again.
 let cloudOff = false;
+// Frees the clips of whatever is speaking now, for stop() to call.
+let releaseCurrent: (() => void) | null = null;
 
 function silentWav(): string {
   const samples = 800;
@@ -80,18 +82,28 @@ function getPlayer(): HTMLAudioElement {
   return player;
 }
 
+// Phones count a lifted finger or a click as permission to play, not the
+// moment a finger lands, so all of those are listened for, and the listeners
+// stay until the silence has actually played.
+let unlocked = false;
 if (typeof window !== "undefined") {
+  const events = ["pointerdown", "touchend", "click", "keydown"] as const;
+  let silence: string | null = null;
   const unlock = () => {
+    if (unlocked) return;
     const p = getPlayer();
-    if (!p.src) {
-      p.src = silentWav();
-      p.play().catch(() => {});
-    }
-    window.removeEventListener("pointerdown", unlock, true);
-    window.removeEventListener("keydown", unlock, true);
+    if (!p.paused) return;
+    silence ??= silentWav();
+    p.src = silence;
+    p.play().then(
+      () => {
+        unlocked = true;
+        events.forEach((e) => window.removeEventListener(e, unlock, true));
+      },
+      () => {},
+    );
   };
-  window.addEventListener("pointerdown", unlock, true);
-  window.addEventListener("keydown", unlock, true);
+  events.forEach((e) => window.addEventListener(e, unlock, true));
 }
 
 /** A clip of one sentence in the cloud voice, or null to use the device voice. */
@@ -100,6 +112,8 @@ async function cloudClip(text: string, lang: string, rate: number): Promise<stri
   try {
     const res = await fetch("/api/voice", {
       method: "POST",
+      // Past this, the device voice is better than silence.
+      signal: AbortSignal.timeout(4000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text, lang, rate }),
     });
@@ -122,6 +136,8 @@ export function useSpeech(): {
   const stop = useCallback(() => {
     speaking++;
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    releaseCurrent?.();
+    releaseCurrent = null;
     if (player) {
       player.onended = null;
       player.onerror = null;
@@ -158,7 +174,11 @@ export function useSpeech(): {
       if (!clips.has(i)) clips.set(i, cloudClip(q.text, q.cloud, q.rate));
       return clips.get(i)!;
     };
-    const release = () => clips.forEach((p) => p.then((u) => u && URL.revokeObjectURL(u)));
+    const release = () => {
+      clips.forEach((p) => p.then((u) => u && URL.revokeObjectURL(u)));
+      clips.clear();
+    };
+    releaseCurrent = release;
 
     const next = async (i: number) => {
       if (mine !== speaking) return release();
@@ -189,6 +209,9 @@ export function useSpeech(): {
         window.speechSynthesis.speak(utter);
       };
 
+      // Speech with no cloud voice starts at once, still inside the tap that
+      // asked for it, which is what lets a phone's own voice speak.
+      if (!q.cloud || cloudOff) return onDevice();
       const url = await clip(i);
       void clip(i + 1);
       if (mine !== speaking) return release();

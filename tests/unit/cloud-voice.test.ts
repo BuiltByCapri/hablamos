@@ -102,3 +102,28 @@ describe("cloudLangFor", () => {
     expect(cloudLangFor("en", "es-MX")).toBeNull();
   });
 });
+
+import { chargeVoice, VoiceCapError } from "../../lib/cloud-voice";
+
+describe("chargeVoice", () => {
+  const counter = (start = 0) => {
+    let n = start;
+    return vi.fn(async (_u: string, _d: string, c: number) => (n += c));
+  };
+
+  it("counts the sentence against today's total", async () => {
+    const add = counter();
+    await chargeVoice("u1", 40, { add, env: {} });
+    expect(add).toHaveBeenCalledWith("u1", new Date().toISOString().slice(0, 10), 40);
+  });
+
+  it("refuses once the day's characters pass the cap", async () => {
+    const add = counter(19_990);
+    await expect(chargeVoice("u1", 40, { add, env: {} })).rejects.toBeInstanceOf(VoiceCapError);
+  });
+
+  it("takes the cap from VOICE_DAILY_CHARS when set", async () => {
+    await expect(chargeVoice("u1", 40, { add: counter(0), env: { VOICE_DAILY_CHARS: "30" } })).rejects.toBeInstanceOf(VoiceCapError);
+    await expect(chargeVoice("u1", 40, { add: counter(0), env: { VOICE_DAILY_CHARS: "junk" } })).resolves.toBeUndefined();
+  });
+});

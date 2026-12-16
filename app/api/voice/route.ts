@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { parseVoiceRequest, synthesize, VoiceInputError } from "../../../lib/cloud-voice";
+import { chargeVoice, cloudVoiceConfigured, parseVoiceRequest, synthesize, VoiceCapError, VoiceInputError } from "../../../lib/cloud-voice";
+import { getAdminClient } from "../../../lib/supabase/admin";
 import { getServerClient } from "../../../lib/supabase/server";
 
 export const maxDuration = 30;
@@ -22,11 +23,21 @@ export async function POST(request: NextRequest) {
     } catch {
       return fail(400, "bad_json");
     }
-    const audio = await synthesize(parseVoiceRequest(body));
+    const req = parseVoiceRequest(body);
+    if (!cloudVoiceConfigured()) return fail(404, "no_cloud_voice");
+    await chargeVoice(auth.user.id, req.text.length, {
+      add: async (user, day, chars) => {
+        const { data, error } = await getAdminClient().rpc("add_voice_chars", { p_user: user, p_day: day, p_chars: chars });
+        if (error) throw new Error(`voice usage failed: ${error.message}`);
+        return data;
+      },
+    });
+    const audio = await synthesize(req);
     if (!audio) return fail(404, "no_cloud_voice");
     return new NextResponse(audio, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store" } });
   } catch (err) {
     if (err instanceof VoiceInputError) return fail(400, "bad_input");
+    if (err instanceof VoiceCapError) return fail(429, "daily_limit");
     console.error("voice failed", err);
     return fail(502, "voice_failed");
   }

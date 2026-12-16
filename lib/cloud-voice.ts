@@ -56,6 +56,11 @@ export function parseVoiceRequest(body: unknown): VoiceRequest {
   return { text: t, lang, rate: Math.min(1.5, Math.max(0.5, n)) };
 }
 
+/** Whether a cloud voice is set up at all. */
+export function cloudVoiceConfigured(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION);
+}
+
 type Deps = { env?: Record<string, string | undefined>; fetch?: typeof fetch };
 
 /** MP3 bytes for one sentence, or null when no key is configured. Throws when Azure fails. */
@@ -78,4 +83,26 @@ export async function synthesize(req: VoiceRequest, deps: Deps = {}): Promise<Ar
   });
   if (!res.ok) throw new Error(`Azure speech returned ${res.status}`);
   return res.arrayBuffer();
+}
+
+export class VoiceCapError extends Error {}
+
+/** About four or five lessons a day; a lesson speaks three to five thousand characters. */
+const DEFAULT_DAILY_CHARS = 20_000;
+
+/**
+ * Counts a sentence against the student's daily allowance before it is spoken,
+ * and throws VoiceCapError once she is over it, so the browser voice takes over.
+ * `add` adds to today's count and returns the new total.
+ */
+export async function chargeVoice(
+  userId: string,
+  chars: number,
+  deps: { add: (userId: string, day: string, chars: number) => Promise<number>; env?: Record<string, string | undefined> },
+): Promise<void> {
+  const env = deps.env ?? process.env;
+  const n = Number(env.VOICE_DAILY_CHARS);
+  const cap = Number.isFinite(n) && n > 0 ? n : DEFAULT_DAILY_CHARS;
+  const total = await deps.add(userId, new Date().toISOString().slice(0, 10), chars);
+  if (total > cap) throw new VoiceCapError();
 }
