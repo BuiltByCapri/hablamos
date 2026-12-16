@@ -68,6 +68,10 @@ export function Lesson({
   const [stage, setStage] = useState<"intro" | "on" | "done">("intro");
   const [log, setLog] = useState<Entry[]>([]);
   const [busy, setBusy] = useState(false);
+  // While a pronunciation check records, nothing else may use the mic or speak.
+  const [checking, setChecking] = useState(false);
+  const checkingNow = useRef(false);
+  checkingNow.current = checking;
   const [error, setError] = useState<string | null>(null);
   const [value, setValue] = useState("");
   const [handsFree, setHandsFree] = useState(true);
@@ -129,7 +133,7 @@ export function Lesson({
     mic.cancel();
     speakParts(spoken(reply.say), {
       rate,
-      onEnd: () => handsFree && !reply.done && at === live.current && mic.supported && listenNow.current(),
+      onEnd: () => handsFree && !reply.done && at === live.current && mic.supported && !checkingNow.current && listenNow.current(),
     });
   }
 
@@ -423,7 +427,7 @@ export function Lesson({
             <span className="field-label">Your turn</span>
             <Say text={latest.expect.pt} />
             {latest.expect.en && <span className="en">{latest.expect.en}</span>}
-            {soundOf(latest.expect.pt) && <span className="en">{soundOf(latest.expect.pt)}</span>}
+            {soundOf(lesson.phrases, latest.expect.pt) && <span className="en">{soundOf(lesson.phrases, latest.expect.pt)}</span>}
             <PronounceCheck
               key={`${log.length}:${latest.expect.pt}`}
               text={latest.expect.pt}
@@ -431,10 +435,11 @@ export function Lesson({
                 mic.cancel();
                 hush();
               }}
+              onRecording={setChecking}
             />
           </div>
         )}
-        {latest && (
+        {latest && !checking && (
           <div className="call-tools">
             <button type="button" className="link link-mono" onClick={() => sayTurn(latest)}>
               Again
@@ -463,7 +468,7 @@ export function Lesson({
               <button
                 type="button"
                 className={`wide ${mic.listening ? "danger" : "primary"}`}
-                disabled={busy}
+                disabled={busy || checking}
                 onClick={mic.listening ? mic.stop : listen}
               >
                 {mic.listening ? "Done talking" : "Speak"}

@@ -37,9 +37,9 @@ export const COURSE: CourseLesson[] = [
       ["Bom dia", "Good morning", "The m never closes the lips, it only makes the o nasal, and di sounds like jee: bõ JEE-ah."],
       ["Rio de Janeiro", "Rio de Janeiro", "An r at the start sounds like an English h, de sounds like jee, and j like the s in measure: HEE-oo jee zhah-NAY-roo."],
       ["Brasil", "Brazil", "A final l sounds like oo, and an s between vowels like z: brah-ZEE-oo."],
-      ["Obrigada", "Thank you", "One r between vowels is a quick tap of the tongue, like the tt in butter said fast."],
+      ["Obrigada", "Thank you", "An r after a consonant, as in br, is a quick tap of the tongue, like the tt in butter said fast."],
     ],
-    note: "Brazilian Portuguese is not said the way it is spelled: te and de become chee and jee, a final e sounds like ee and a final o like oo, and a vowel before m or n, or under a tilde, goes through the nose.",
+    note: "Brazilian Portuguese is not said the way it is spelled: te and de at the end of a word, where the e sounds like ee, become chee and jee, and so do ti and di; a final o sounds like oo; and a vowel before m or n, or under a tilde, goes through the nose.",
     teach:
       "Teach the words one per turn. For each, say the word in Portuguese, then explain the one sound it shows in a short English sentence, using its sound note, then ask them to repeat it. If their repeat is off, name the sound to fix and let them try once more, then move on either way.",
     practice:
@@ -293,9 +293,8 @@ export function nextInCourse(n: number): number | null {
 
 const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** How a phrase from the sounds lesson is said, or null for any other phrase. */
-export function soundOf(pt: string): string | null {
+/** How a phrase of this lesson is said, when the lesson has a note for it. */
+export function soundOf(phrases: CoursePhrase[], pt: string): string | null {
   const key = plain(pt);
-  for (const l of COURSE) for (const [p, , sound] of l.phrases) if (sound && plain(p) === key) return sound;
-  return null;
+  return phrases.find(([p, , sound]) => sound && plain(p) === key)?.[2] ?? null;
 }

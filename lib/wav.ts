@@ -39,3 +39,17 @@ export function encodeWav(samples: Float32Array, rate: number): ArrayBuffer {
   }
   return b.buffer;
 }
+
+const RATES = [8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000];
+/**
+ * The rate the samples really came at. iPhones can switch the microphone's
+ * rate once it opens while still reporting the old one, so the reported rate
+ * is checked against how many samples arrived in the time it took.
+ */
+export function trueRate(reported: number, count: number, seconds: number): number {
+  if (seconds < 1) return reported;
+  const measured = count / seconds;
+  // 44.1 and 48 kHz are only 9% apart, so the reported rate gets a narrow margin.
+  if (Math.abs(measured - reported) / reported < 0.04) return reported;
+  return RATES.reduce((best, r) => (Math.abs(r - measured) < Math.abs(best - measured) ? r : best));
+}

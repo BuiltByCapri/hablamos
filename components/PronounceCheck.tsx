@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Assessment } from "../lib/pronounce";
-import { downsample, encodeWav } from "../lib/wav";
+import { downsample, encodeWav, trueRate } from "../lib/wav";
 import { SLOW_RATE, useSpeech } from "./Say";
 
 // "Check how I say it" under the phrase she was asked for: records her saying
@@ -15,12 +15,14 @@ const LIMIT_MS = 10_000;
 
 type State =
   | { at: "idle" }
+  | { at: "starting" }
   | { at: "recording" }
   | { at: "checking" }
   | { at: "result"; result: Assessment }
   | { at: "problem"; message: string };
 
-type Rec = { stop: () => Promise<Float32Array | null>; rate: number };
+type Rec = { stop: () => Promise<{ samples: Float32Array; rate: number } | null> };
+
 
 async function record(): Promise<Rec> {
   // Made before anything is awaited, so it still counts as part of the tap: a
@@ -40,12 +42,17 @@ async function record(): Promise<Rec> {
   // Deprecated, but it is the one way to read raw samples that every phone has without a separate script file.
   const node = ctx.createScriptProcessor(4096, 1, 1);
   const chunks: Float32Array[] = [];
-  node.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  let first = 0;
+  let last = 0;
+  node.onaudioprocess = (e) => {
+    last = performance.now();
+    if (!first) first = last;
+    chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  };
   source.connect(node);
   node.connect(ctx.destination);
   let stopped = false;
   return {
-    rate: ctx.sampleRate,
     async stop() {
       if (stopped) return null;
       stopped = true;
@@ -60,40 +67,67 @@ async function record(): Promise<Rec> {
         all.set(c, o);
         o += c.length;
       }
-      return all;
+      // From the first chunk's arrival to the last's is the time the chunks after the first took.
+      const seconds = (last - first) / 1000;
+      const counted = all.length - (chunks[0]?.length ?? 0);
+      return { samples: all, rate: trueRate(ctx.sampleRate, counted, seconds) };
     },
   };
 }
 
 const PROBLEMS: Record<number, string> = {
   404: "The pronunciation check isn't set up yet.",
-  429: "That's all the checks for today. They come back tomorrow.",
+  429: "That's all the checks for today.",
 };
 
-export function PronounceCheck({ text, onStart }: { text: string; onStart?: () => void }) {
+export function PronounceCheck({
+  text,
+  onStart,
+  onRecording,
+}: {
+  text: string;
+  onStart?: () => void;
+  /** True from the tap until the recording stops, so the lesson keeps quiet meanwhile. */
+  onRecording?: (on: boolean) => void;
+}) {
   const [state, setState] = useState<State>({ at: "idle" });
   const rec = useRef<Rec | null>(null);
+  const gone = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { speak } = useSpeech();
 
   // Leaving, or a new phrase, drops any recording in progress.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
       clearTimeout(timer.current);
       void rec.current?.stop();
       rec.current = null;
-    },
-    [text],
-  );
+      onRecording?.(false);
+    };
+    // onRecording is a state setter from the lesson; only a new phrase or leaving should reset.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
 
   async function start() {
+    if (state.at === "starting" || state.at === "recording" || state.at === "checking") return;
+    setState({ at: "starting" });
+    onRecording?.(true);
     onStart?.();
     try {
-      rec.current = await record();
+      const r = await record();
+      // Gone while the permission prompt was up: close the mic at once, check nothing.
+      if (gone.current) {
+        void r.stop();
+        return;
+      }
+      rec.current = r;
       setState({ at: "recording" });
       timer.current = setTimeout(() => void finish(), LIMIT_MS);
     } catch {
-      setState({ at: "problem", message: "Couldn't use the microphone. Allow it for this site and try again." });
+      onRecording?.(false);
+      if (!gone.current) setState({ at: "problem", message: "Couldn't use the microphone. Allow it for this site and try again." });
     }
   }
 
@@ -103,8 +137,10 @@ export function PronounceCheck({ text, onStart }: { text: string; onStart?: () =
     rec.current = null;
     if (!r) return;
     setState({ at: "checking" });
-    const samples = await r.stop();
-    if (!samples || samples.length < r.rate / 4) {
+    const got = await r.stop();
+    onRecording?.(false);
+    if (gone.current) return;
+    if (!got || got.samples.length < got.rate / 4) {
       setState({ at: "problem", message: "That was too short to hear. Try again." });
       return;
     }
@@ -112,7 +148,7 @@ export function PronounceCheck({ text, onStart }: { text: string; onStart?: () =
       const res = await fetch(`/api/pronounce?text=${encodeURIComponent(text)}`, {
         method: "POST",
         headers: { "Content-Type": "audio/wav" },
-        body: encodeWav(downsample(samples, r.rate, RATE), RATE),
+        body: encodeWav(downsample(got.samples, got.rate, RATE), RATE),
       });
       if (!res.ok) {
         setState({ at: "problem", message: PROBLEMS[res.status] ?? "Couldn't check that just now. Try again." });
@@ -126,6 +162,7 @@ export function PronounceCheck({ text, onStart }: { text: string; onStart?: () =
     }
   }
 
+  if (state.at === "starting") return <div className="pron"><p className="pron-live">Opening the microphone...</p></div>;
   if (state.at === "recording")
     return (
       <div className="pron">

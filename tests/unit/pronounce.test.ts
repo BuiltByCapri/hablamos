@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { assessPronunciation, gradeWord, parseAssessment, parsePronounceQuery, PronounceInputError } from "../../lib/pronounce";
-import { downsample, encodeWav } from "../../lib/wav";
+import { downsample, encodeWav, trueRate } from "../../lib/wav";
 
 const env = { AZURE_SPEECH_KEY: "k", AZURE_SPEECH_REGION: "eastus" };
 
@@ -130,4 +130,10 @@ describe("assessPronunciation", () => {
     const f = vi.fn(async () => new Response("no", { status: 403 })) as unknown as typeof fetch;
     await expect(assessPronunciation({ audio: wav, text: "Oi" }, { env, fetch: f })).rejects.toThrow(/403/);
   });
+});
+
+describe("trueRate", () => {
+  it("trusts the reported rate when the samples agree with it", () => expect(trueRate(48000, 47000, 1)).toBe(48000));
+  it("corrects a rate the phone switched after opening the mic", () => expect(trueRate(44100, 96000, 2)).toBe(48000));
+  it("trusts the reported rate for very short recordings", () => expect(trueRate(44100, 30000, 0.6)).toBe(44100));
 });

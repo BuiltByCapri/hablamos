@@ -9,6 +9,7 @@ import {
   LessonInputError,
   lessonMessages,
   lessonTurnText,
+  nextAfter,
   nextLessonNumber,
   reviewFor,
   validateLessonInput,
@@ -287,12 +288,23 @@ describe("finishing", () => {
 import { soundOf } from "../../lib/portuguese/course";
 
 describe("soundOf", () => {
-  it("finds how a word from the sounds lesson is said, however it was written back", () => {
-    expect(soundOf("pao")).toMatch(/nose/);
-    expect(soundOf("Bom dia!")).toMatch(/JEE/);
+  const sounds = COURSE[0].phrases;
+  it("finds how a word from this lesson is said, however it was written back", () => {
+    expect(soundOf(sounds, "pao")).toMatch(/nose/);
+    expect(soundOf(sounds, "Bom dia!")).toMatch(/JEE/);
   });
 
-  it("is null for phrases with no sound note", () => {
-    expect(soundOf("Oi, tudo bem?")).toBeNull();
+  it("stays out of other lessons, even for a word the sounds lesson shares", () => {
+    expect(soundOf(one.phrases, "Obrigada!")).toBeNull();
+    expect(soundOf(sounds, "Oi, tudo bem?")).toBeNull();
   });
+});
+
+describe("nextAfter", () => {
+  const done = (lesson: number) => ({ lesson, finished_at: "2026-12-15T00:00:00Z", missed: [] });
+  it("is the first unfinished lesson after this one, not simply the next in order", () => {
+    expect(nextAfter([1, 2, 3, 4, 5].map(done), 17)).toBe(6);
+  });
+  it("follows course order for someone new", () => expect(nextAfter([], 17)).toBe(1));
+  it("is null when this was the last one left", () => expect(nextAfter(COURSE.filter((l) => l.n !== 9).map((l) => done(l.n)), 9)).toBeNull());
 });

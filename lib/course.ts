@@ -36,6 +36,11 @@ export function nextLessonNumber(progress: Pick<Progress, "lesson">[]): number |
   return COURSE.find((l) => !finished.has(l.n))?.n ?? null;
 }
 
+/** Where "Next lesson" goes after this one: the first lesson in course order she hasn't finished, other than this one. */
+export function nextAfter(progress: Pick<Progress, "lesson">[], current: number): number | null {
+  return nextLessonNumber([...progress, { lesson: current }]);
+}
+
 const ALL_PHRASES = COURSE.flatMap((l) => l.phrases);
 const englishOf = (pt: string) => ALL_PHRASES.find(([p]) => bare(p) === bare(pt))?.[1] ?? "";
 
