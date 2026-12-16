@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { finishCourseLesson } from "../app/actions";
 import { lessonTurnText, type LessonReply, type Part } from "../lib/lesson-turn";
-import type { CourseLesson } from "../lib/portuguese/course";
+import { placeOf, soundOf, type CourseLesson } from "../lib/portuguese/course";
 import type { Turn } from "../lib/talk";
 import { AccentBar } from "./AccentBar";
 import { Say, SLOW_RATE, useSpeech, type SpokenPart } from "./Say";
+import { PronounceCheck } from "./PronounceCheck";
 import { useListen } from "./useListen";
 
 type Entry = { who: "tutor"; reply: LessonReply } | { who: "me"; text: string };
@@ -269,7 +270,7 @@ export function Lesson({
     return (
       <form onSubmit={(e) => begin(e, saved?.log ?? [])}>
         <section className="sheet letter flat lesson-intro" aria-labelledby="intro-h">
-          <p className="from">Lesson {lesson.n}</p>
+          <p className="from">Lesson {placeOf(lesson.n)}</p>
           <h2 id="intro-h" className="title">
             {lesson.title}
           </h2>
@@ -311,7 +312,7 @@ export function Lesson({
     return (
       <>
         <section className="sheet letter flat" aria-labelledby="done-h">
-          <p className="from">Lesson {lesson.n} done</p>
+          <p className="from">Lesson {placeOf(lesson.n)} done</p>
           <h2 id="done-h" className="title" ref={over} tabIndex={-1}>
             {lesson.title}
           </h2>
@@ -388,7 +389,7 @@ export function Lesson({
   const last = log.at(-1);
   const latest = last?.who === "tutor" ? last.reply : null;
   return (
-    <section aria-label={`Lesson ${lesson.n}, ${lesson.title}`} ref={region} tabIndex={-1}>
+    <section aria-label={`Lesson ${placeOf(lesson.n)}, ${lesson.title}`} ref={region} tabIndex={-1}>
       <div className="sheet call-log">
         <div role="log" aria-live="polite" className="call-lines">
           {log.map((e, n) =>
@@ -422,6 +423,15 @@ export function Lesson({
             <span className="field-label">Your turn</span>
             <Say text={latest.expect.pt} />
             {latest.expect.en && <span className="en">{latest.expect.en}</span>}
+            {soundOf(latest.expect.pt) && <span className="en">{soundOf(latest.expect.pt)}</span>}
+            <PronounceCheck
+              key={`${log.length}:${latest.expect.pt}`}
+              text={latest.expect.pt}
+              onStart={() => {
+                mic.cancel();
+                hush();
+              }}
+            />
           </div>
         )}
         {latest && (

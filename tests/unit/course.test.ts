@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COURSE, courseLesson } from "../../lib/portuguese/course";
+import { COURSE, courseLesson, nextInCourse, placeOf } from "../../lib/portuguese/course";
 import {
   buildLessonPrompt,
   cleanLessonReply,
@@ -17,9 +17,28 @@ import {
 const one = courseLesson(1)!;
 
 describe("the course", () => {
-  it("is numbered from 1 with no gaps", () => {
-    expect(COURSE.map((l) => l.n)).toEqual(COURSE.map((_, i) => i + 1));
+  it("keeps every lesson's number unique and never renumbers the first sixteen", () => {
+    const ns = COURSE.map((l) => l.n);
+    expect(new Set(ns).size).toBe(ns.length);
+    for (let n = 1; n <= 16; n++) expect(courseLesson(n)).toBeTruthy();
+    expect(courseLesson(1)!.title).toBe("Hello and your name");
     expect(COURSE.length).toBeGreaterThanOrEqual(12);
+  });
+
+  it("teaches the sounds first, as a lesson added without renumbering", () => {
+    expect(COURSE[0].n).toBe(17);
+    expect(COURSE[0].title).toBe("The sounds");
+    expect(COURSE[0].teach).toBeTruthy();
+    for (const [, , tip] of COURSE[0].phrases) expect(tip).toBeTruthy();
+  });
+
+  it("numbers lessons for her by their place in the course", () => {
+    expect(placeOf(17)).toBe(1);
+    expect(placeOf(1)).toBe(2);
+    expect(placeOf(16)).toBe(COURSE.length);
+    expect(nextInCourse(17)).toBe(1);
+    expect(nextInCourse(1)).toBe(2);
+    expect(nextInCourse(16)).toBeNull();
   });
 
   it("gives every lesson a goal, a grammar note and five to eight phrases", () => {
@@ -62,10 +81,11 @@ const done = (lesson: number, missed: string[] = [], day = lesson) => ({
 });
 
 describe("what comes next", () => {
-  it("starts at the first lesson", () => expect(nextLessonNumber([])).toBe(1));
-  it("is the lowest lesson not yet done", () => expect(nextLessonNumber([done(1), done(2), done(4)])).toBe(3));
+  it("starts at the sounds", () => expect(nextLessonNumber([])).toBe(17));
+  it("offers the sounds to someone who already started", () => expect(nextLessonNumber([done(1)])).toBe(17));
+  it("is the first lesson in course order not yet done", () => expect(nextLessonNumber([done(17), done(1), done(2), done(4)])).toBe(3));
   it("is nothing once every lesson is done", () => expect(nextLessonNumber(COURSE.map((l) => done(l.n)))).toBeNull());
-  it("ignores lessons the course no longer has", () => expect(nextLessonNumber([done(1), done(999)])).toBe(2));
+  it("ignores lessons the course no longer has", () => expect(nextLessonNumber([done(17), done(1), done(999)])).toBe(2));
 });
 
 describe("review", () => {
@@ -145,6 +165,21 @@ describe("the lesson prompt", () => {
   it("starts with what she missed last time, with its English, when there is any", () => {
     expect(prompt).toContain("Mais devagar, por favor. (Slower, please.)");
     expect(buildLessonPrompt({ lesson: one, review: [], name: null })).not.toMatch(/REVIEW/);
+  });
+
+  it("numbers today's lesson by its place in the course", () => {
+    expect(buildLessonPrompt({ lesson: one, review: [], name: null })).toContain("TODAY: LESSON 2, Hello and your name");
+  });
+
+  it("teaches the sounds lesson by the sound of each word, with its own steps", () => {
+    const sounds = COURSE[0];
+    const p = buildLessonPrompt({ lesson: sounds, review: [], name: null });
+    expect(p).toContain("TODAY: LESSON 1, The sounds");
+    const [pt, , tip] = sounds.phrases[0];
+    expect(p).toContain(`${pt}`);
+    expect(p).toContain(tip!);
+    expect(p).toContain(sounds.teach!);
+    expect(p).not.toContain("Teach the phrases one per turn: one short English sentence on when you'd use it");
   });
 
   it("is Brazilian, from São Paulo", () => expect(prompt).toMatch(/São Paulo/));
@@ -239,12 +274,25 @@ describe("finishing", () => {
     const [first, second] = one.phrases;
     const set = courseSet(one, [first[0].toUpperCase()])!;
     expect(set.key).toBe("course:1");
-    expect(set.title).toBe(`Lesson 1: ${one.title}`);
+    expect(set.title).toBe(one.title);
     expect(set.items.map((i) => i.text)).not.toContain(first[0]);
     expect(set.items.find((i) => i.text === second[0])).toMatchObject({ meaning: second[1], newName: one.title });
   });
 
   it("adds nothing when she has them all", () => {
     expect(courseSet(one, one.phrases.map(([pt]) => pt))).toBeNull();
+  });
+});
+
+import { soundOf } from "../../lib/portuguese/course";
+
+describe("soundOf", () => {
+  it("finds how a word from the sounds lesson is said, however it was written back", () => {
+    expect(soundOf("pao")).toMatch(/nose/);
+    expect(soundOf("Bom dia!")).toMatch(/JEE/);
+  });
+
+  it("is null for phrases with no sound note", () => {
+    expect(soundOf("Oi, tudo bem?")).toBeNull();
   });
 });

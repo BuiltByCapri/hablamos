@@ -4,7 +4,7 @@ import { newItems } from "../lib/material";
 import { asLang, LANGUAGES } from "../lib/language";
 import { describeKinds, groupLetters, letterName, shortDay, type Letter as LetterData } from "../lib/letters";
 import { nextLessonNumber, readProgress } from "../lib/course";
-import { courseLesson } from "../lib/portuguese/course";
+import { courseLesson, placeOf } from "../lib/portuguese/course";
 import { setLanguageForm } from "./actions";
 import { Flash } from "../components/Flash";
 import { AppFoot, AppNav } from "../components/AppNav";
@@ -127,7 +127,7 @@ export default async function Page({ searchParams }: { searchParams: Search }) {
         <Link href={`/learn/${today.n}`} className="sheet today">
           <span className="from">Today&apos;s lesson with your tutor</span>
           <span className="today-title">
-            {today.n}. {today.title}
+            {placeOf(today.n)}. {today.title}
           </span>
           <span className="today-go">Start</span>
         </Link>

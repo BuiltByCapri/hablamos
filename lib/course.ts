@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ClaudeUpstreamError, type ClaudeArgs } from "./claude";
 import type { Database } from "./db-types";
 import { PHASES, type LessonReply, type Part, type Phase } from "./lesson-turn";
-import { COURSE, courseLesson, type CourseLesson } from "./portuguese/course";
+import { COURSE, courseLesson, placeOf, type CourseLesson } from "./portuguese/course";
 import { kindOf, type MaterialSet } from "./portuguese/sets";
 import type { Turn } from "./talk";
 
@@ -96,10 +96,10 @@ export function buildLessonPrompt(ctx: { lesson: CourseLesson; review: string[];
     "HOW THEY REACH YOU",
     "Their lines come from speech recognition or a phone keyboard. Missing accents, punctuation, capital letters and small transcription slips are not mistakes. Never mention or correct them, and count a repeat as right when it sounds right. If a line makes no sense, say you didn't catch it and ask again.",
     "",
-    `TODAY: LESSON ${lesson.n}, ${lesson.title}`,
+    `TODAY: LESSON ${placeOf(lesson.n)}, ${lesson.title}`,
     `Goal: ${lesson.goal}`,
     "The phrases, taught in this order:",
-    ...lesson.phrases.map(([pt, en], i) => `${i + 1}. ${pt} (${en})`),
+    ...lesson.phrases.map(([pt, en, sound], i) => `${i + 1}. ${pt} (${en})${sound ? `. How it sounds: ${sound}` : ""}`),
     `The one note to teach along the way: ${lesson.note}`,
   ];
   if (ctx.review.length)
@@ -113,9 +113,9 @@ export function buildLessonPrompt(ctx: { lesson: CourseLesson; review: string[];
     "",
     "HOW THE LESSON RUNS",
     "1. Open: greet them in one line, say in English what today's lesson is for, and start.",
-    "2. Teach the phrases one per turn: one short English sentence on when you'd use it, then the Portuguese, then ask them to repeat it. If their repeat is off, say it once more and let them try again, then move on either way. Break a long phrase into pieces if they struggle.",
+    `2. ${lesson.teach ?? "Teach the phrases one per turn: one short English sentence on when you'd use it, then the Portuguese, then ask them to repeat it. If their repeat is off, say it once more and let them try again, then move on either way. Break a long phrase into pieces if they struggle."}`,
     "3. Teach the note once, where it fits best, in two or three short English sentences.",
-    "4. Practice: a short role-play of three to five exchanges. Say in English who you'll be (the barista, the driver) and what they want, then play that person in Portuguese only. Steer it so they use the new phrases.",
+    `4. ${lesson.practice ?? "Practice: a short role-play of three to five exchanges. Say in English who you'll be (the barista, the driver) and what they want, then play that person in Portuguese only. Steer it so they use the new phrases."}`,
     "5. Check: give four of the phrases in English, one per turn, and they answer in Portuguese. Don't help during the check, just say whether it was right and give the right version if not.",
     "6. Wrap up in one or two English sentences: what they can do now. On this last turn set `done` to true and list in `missed` the phrases, written exactly as in the list above or the review, that they got wrong. Count only the check and the review toward missed, never a second try while you were teaching.",
     "",
@@ -238,7 +238,7 @@ export function courseSet(lesson: CourseLesson, existing: string[]): MaterialSet
   const items = lesson.phrases
     .filter(([pt]) => !have.has(bare(pt)))
     .map(([pt, en]) => ({ kind: kindOf(pt), text: pt, meaning: en, newName: lesson.title }));
-  return items.length ? { key: `course:${lesson.n}`, title: `Lesson ${lesson.n}: ${lesson.title}`, items } : null;
+  return items.length ? { key: `course:${lesson.n}`, title: lesson.title, items } : null;
 }
 
 /** Her finished Portuguese lessons. Throws rather than pretend she has done none. */

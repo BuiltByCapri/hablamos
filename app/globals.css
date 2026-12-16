@@ -2199,3 +2199,48 @@ details > summary::-webkit-details-marker {
 .lesson-intro .check {
   margin-top: 6px;
 }
+
+/* The pronunciation check under "Your turn". */
+.pron {
+  margin-top: 8px;
+}
+
+.pron-live,
+.pron-note {
+  margin: 4px 0;
+  font: italic 400 15px/1.4 var(--serif);
+  color: var(--muted);
+}
+
+.pron-score {
+  margin: 6px 0 2px;
+  font: 500 15px/1.4 var(--mono);
+}
+
+.pron-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 4px 0;
+}
+
+.pron-word {
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 2px solid currentColor;
+  background: none;
+  font: 400 20px/1.3 var(--serif);
+  cursor: pointer;
+}
+
+.pron-word.good {
+  color: var(--green);
+}
+
+.pron-word.close {
+  color: #85590d;
+}
+
+.pron-word.off {
+  color: var(--red);
+}

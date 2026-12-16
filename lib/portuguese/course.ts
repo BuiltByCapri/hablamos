@@ -3,10 +3,13 @@
 // written here, so a phrase is exactly what she will be asked to say. Words
 // said of a person are in the form a woman uses about herself.
 //
-// Lesson numbers are stored with her progress, so never renumber; add new
-// lessons at the end.
+// Lesson numbers are stored with her progress, so they are ids and never
+// change. A new lesson takes the next unused number. The order of COURSE is
+// the order she is taught in, and the number she sees is the lesson's place in
+// it, so a lesson can go anywhere without renumbering the others.
 
-export type CoursePhrase = [pt: string, en: string];
+/** A phrase, its English, and for the sounds lesson how it is said. */
+export type CoursePhrase = [pt: string, en: string, sound?: string];
 export type CourseLesson = {
   n: number;
   title: string;
@@ -15,9 +18,33 @@ export type CourseLesson = {
   phrases: CoursePhrase[];
   /** The one piece of grammar or usage taught along the way. */
   note: string;
+  /** How to teach the phrases, when it differs from the usual way. */
+  teach?: string;
+  /** How to practice them, when a role-play doesn't fit. */
+  practice?: string;
 };
 
 export const COURSE: CourseLesson[] = [
+  {
+    n: 17,
+    title: "The sounds",
+    goal: "Hear and say the sounds that make Portuguese sound Brazilian, so the spelling stops tricking you.",
+    phrases: [
+      ["Leite", "Milk", "A final te sounds like chee: LAY-chee."],
+      ["Cidade", "City", "A final de sounds like jee: see-DAH-jee."],
+      ["Pão", "Bread", "ão goes through the nose: start to say ow and let it out through your nose, lips open."],
+      ["Mãe", "Mother", "ãe is like the English word my, said through the nose."],
+      ["Bom dia", "Good morning", "The m never closes the lips, it only makes the o nasal, and di sounds like jee: bõ JEE-ah."],
+      ["Rio de Janeiro", "Rio de Janeiro", "An r at the start sounds like an English h, de sounds like jee, and j like the s in measure: HEE-oo jee zhah-NAY-roo."],
+      ["Brasil", "Brazil", "A final l sounds like oo, and an s between vowels like z: brah-ZEE-oo."],
+      ["Obrigada", "Thank you", "One r between vowels is a quick tap of the tongue, like the tt in butter said fast."],
+    ],
+    note: "Brazilian Portuguese is not said the way it is spelled: te and de become chee and jee, a final e sounds like ee and a final o like oo, and a vowel before m or n, or under a tilde, goes through the nose.",
+    teach:
+      "Teach the words one per turn. For each, say the word in Portuguese, then explain the one sound it shows in a short English sentence, using its sound note, then ask them to repeat it. If their repeat is off, name the sound to fix and let them try once more, then move on either way.",
+    practice:
+      "Practice: say four of the words again in Portuguese in a new order, one per turn, and have them repeat each. Point out a sound only if it was off.",
+  },
   {
     n: 1,
     title: "Hello and your name",
@@ -251,4 +278,24 @@ export const COURSE: CourseLesson[] = [
 
 export function courseLesson(n: number): CourseLesson | null {
   return Number.isInteger(n) ? (COURSE.find((l) => l.n === n) ?? null) : null;
+}
+
+/** The lesson's number as she sees it: its place in the course, from 1. */
+export function placeOf(n: number): number {
+  return COURSE.findIndex((l) => l.n === n) + 1;
+}
+
+/** The lesson after this one in course order, or null after the last. */
+export function nextInCourse(n: number): number | null {
+  const i = COURSE.findIndex((l) => l.n === n);
+  return i >= 0 ? (COURSE[i + 1]?.n ?? null) : null;
+}
+
+const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** How a phrase from the sounds lesson is said, or null for any other phrase. */
+export function soundOf(pt: string): string | null {
+  const key = plain(pt);
+  for (const l of COURSE) for (const [p, , sound] of l.phrases) if (sound && plain(p) === key) return sound;
+  return null;
 }

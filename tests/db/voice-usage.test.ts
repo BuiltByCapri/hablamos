@@ -51,4 +51,17 @@ describe("voice usage", () => {
     await expect(rows("select public.add_voice_chars($1, '2026-12-16', -5)", [ME])).rejects.toThrow();
     await rows("reset role");
   });
+
+  it("counts pronunciation checks separately from the voice's characters", async () => {
+    await rows("set role service_role");
+    const a = await rows<{ t: number }>("select public.add_pron_check($1, '2026-12-20') as t", [ME]);
+    const b = await rows<{ t: number }>("select public.add_pron_check($1, '2026-12-20') as t", [ME]);
+    const c = await rows<{ t: number }>("select public.add_voice_chars($1, '2026-12-20', 50) as t", [ME]);
+    await rows("reset role");
+    expect([a[0].t, b[0].t, c[0].t]).toEqual([1, 2, 50]);
+  });
+
+  it("keeps the check counter closed to students", async () => {
+    await expect(as(ME, "select public.add_pron_check($1, '2026-12-20')", [ME])).rejects.toThrow(/permission/);
+  });
 });

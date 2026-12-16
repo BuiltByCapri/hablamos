@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "../../../lib/supabase/server";
 import { asLang, speechFor } from "../../../lib/language";
-import { courseLesson } from "../../../lib/portuguese/course";
+import { courseLesson, nextInCourse, placeOf } from "../../../lib/portuguese/course";
 import { AppFoot, AppNav } from "../../../components/AppNav";
 import { Lesson } from "../../../components/Lesson";
 import { VoiceProvider } from "../../../components/Say";
@@ -21,13 +21,13 @@ export default async function CourseLessonPage({ params }: { params: Params }) {
       <main className="page">
         <AppNav tutor={profile.is_tutor} />
         <h1 className="sr-only">
-          Lesson {lesson.n}: {lesson.title}
+          Lesson {placeOf(lesson.n)}: {lesson.title}
         </h1>
         <Lesson
           key={lesson.n}
           lesson={{ n: lesson.n, title: lesson.title, goal: lesson.goal, phrases: lesson.phrases }}
           accent={speech.accent}
-          next={courseLesson(lesson.n + 1)?.n ?? null}
+          next={nextInCourse(lesson.n)}
         />
         <AppFoot />
       </main>

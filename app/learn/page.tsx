@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getServerClient, requireUser } from "../../lib/supabase/server";
 import { asLang } from "../../lib/language";
 import { nextLessonNumber, readProgress } from "../../lib/course";
-import { COURSE, courseLesson } from "../../lib/portuguese/course";
+import { COURSE, courseLesson, placeOf } from "../../lib/portuguese/course";
 import { AppFoot, AppNav } from "../../components/AppNav";
 import { TutorTabs } from "../../components/TutorTabs";
 
@@ -23,7 +23,7 @@ export default async function LearnPage() {
 
       {today ? (
         <section className="sheet letter flat" aria-labelledby="today-h">
-          <p className="from">{finished.size ? `Lesson ${today.n} of ${COURSE.length}` : "Your first lesson"}</p>
+          <p className="from">{finished.size ? `Lesson ${placeOf(today.n)} of ${COURSE.length}` : "Your first lesson"}</p>
           <h2 id="today-h" className="title">
             {today.title}
           </h2>
@@ -47,11 +47,11 @@ export default async function LearnPage() {
       <section className="list" aria-labelledby="all-h">
         <h2 id="all-h">The lessons</h2>
         <ul>
-          {COURSE.map((l) => (
+          {COURSE.map((l, i) => (
             <li key={l.n}>
               <Link href={`/learn/${l.n}`}>
                 <span className="label">
-                  {l.n}. {l.title}
+                  {i + 1}. {l.title}
                 </span>
                 <span>{finished.has(l.n) ? "Done" : l === today ? "Next" : ""}</span>
               </Link>
